@@ -179,8 +179,10 @@ wishes broken, spread of shifts and nights, short rests, gap and time — with
 replaced. The tests say a schedule is legal; this says whether it got better.
 
 **A large team is solved in chunks of shifts** (`solver/chunks.py`, D54).
-From 30 people on the roster, a span's shift types are taken in alphabetical
-order, two to a chunk (one left alone joins the chunk before it), and each
+From 30 people on the roster, a span's shift types are taken regular shifts
+first and on-calls after, each in alphabetical order, two to a chunk (one left
+alone joins the chunk before it); shifts whose people stand nothing else are
+one chunk of their own when they are fewer than 30 (D63). Each
 chunk is its own solve: what the earlier chunks placed, and every pin,
 stand for it as fixed rows, so rest, limits and load carry across. The
 time limit is shared among the chunks by their placements, and the build

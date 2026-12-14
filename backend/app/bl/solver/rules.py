@@ -32,9 +32,9 @@ _REST_HORIZON = datetime.timedelta(hours=96)
 
 def apply_rules(model: Model) -> None:
     problem = model.problem
-    lateness = _lateness(problem)
+    prices = _gap_prices(problem)
     for index in range(len(problem.slots)):
-        _seats(model, index, lateness[index])
+        _seats(model, index, prices[index])
         _roles(model, index)
     _standing_sequences(model)
     apply_calendar_limits(model)
@@ -60,7 +60,21 @@ def _lateness(problem) -> List[int]:
     return [place[when(index)[:2]] for index in range(len(problem.slots))]
 
 
-def _seats(model: Model, index: int, lateness: int) -> None:
+def _gap_prices(problem) -> List[int]:
+    """What one empty seat of each slot costs in the gaps phase: the cube of
+    its lateness, and for a regular shift more than every on-call seat of the
+    plan together, so a כוננות is what stays empty (D63). A plan with no
+    on-call beside a regular shift is priced by lateness alone."""
+    prices = [place ** 3 for place in _lateness(problem)]
+    waits = [slot["shift_name"] in problem.on_call for slot in problem.slots]
+    if all(waits) or not any(waits):
+        return prices
+    above = 1 + sum(price * max(0, int(slot.get("headcount") or 0))
+                    for price, slot in zip(prices, problem.slots))
+    return [price if on_call else price + above for price, on_call in zip(prices, waits)]
+
+
+def _seats(model: Model, index: int, gap_price: int) -> None:
     problem, slot = model.problem, model.problem.slots[index]
     fixed = sum(counts_toward_staffing(problem.people.get(row["employee"]), problem.profile)
                 for row in problem.fixed_on(index))
@@ -71,7 +85,7 @@ def _seats(model: Model, index: int, lateness: int) -> None:
         model.price(UNFILLED, open_seats - sum(placed),
                     "לא נמצא שיבוץ חוקי ל%s בתאריך %s; המשמרת נשארה בחוסר."
                     % (slot["shift_name"], slot["slot_date"]), kind="unfilled")
-        model.gaps.append(lateness ** 3 * (open_seats - sum(placed)))
+        model.gaps.append(gap_price * (open_seats - sum(placed)))
 
 
 def _roles(model: Model, index: int) -> None:

@@ -46,7 +46,8 @@ COVERAGE = ("unfilled", "role", "manager")
 # run out — rather than a full day, an empty night and a full day again.
 # A seat empty at the k-th slot from the end costs k³ (`Model.gaps`), settled
 # by its own phase after coverage and before anything else, so it never
-# costs a seat and nothing weighed later can scatter the gaps again.
+# costs a seat and nothing weighed later can scatter the gaps again. A כוננות
+# is left empty before any regular shift, whatever the day (D63).
 # Hours are integers in the model: tenths of an hour (the weekly-hours rule);
 # shifts and nights count ten to a unit likewise.
 HOUR_SCALE = 10

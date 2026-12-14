@@ -3,9 +3,16 @@
 Every shift of forty people over four weeks in one model is thousands of
 placement variables tied together by rest, evenness and the wishes, and the
 time limit ends long before the solver has weighed them. So from
-`MIN_PEOPLE` people up the grid is split by shift type: the shift names in
-alphabetical order, `SHIFTS` to a chunk, and each chunk is solved on its
-own, in that order.
+`MIN_PEOPLE` people up the grid is split by shift type: the regular shifts in
+alphabetical order and then the on-calls in theirs, `SHIFTS` to a chunk, and
+each chunk is solved on its own, in that order. On-calls come last because an
+earlier chunk takes its people first, and a short team should be left with an
+empty כוננות rather than an empty shift (D63).
+
+Shifts that share people are the only ones that need splitting. Shifts whose
+people stand nothing else -- one post with its on-calls, say -- are a small
+team of their own: with fewer than `MIN_PEOPLE` people they are one chunk
+whatever their number, solved exactly instead of one part before the other.
 
 A chunk is an ordinary solve over its own slots (`solve.search`). What the
 earlier chunks placed stands for it as fixed rows, exactly as the rest of a
@@ -19,8 +26,8 @@ whole one does.
 The chunks are answered as one build (`solve.answer` over the whole grid):
 one audit, one set of coverage notes, one count of what a rebuild kept.
 
-A shift type left alone at the end joins the chunk before it, so no chunk
-is a single shift; a grid of fewer than two chunks is solved whole.
+A shift type left alone at the end joins the chunk before it, so no chunk of
+shared people is a single shift; a grid of fewer than two chunks is solved whole.
 
 A build shows on screen as it goes: each chunk names its shifts in the
 job's progress line (`common/activity.py`), and a caller that passes
@@ -29,7 +36,7 @@ on the board while the next chunk is still being worked out.
 """
 
 import time
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from app.bl.solver.problem import Problem
 from app.bl.solver.rows import assignment
@@ -48,11 +55,37 @@ def plan(problem: Problem, min_people: int = MIN_PEOPLE, size: int = SHIFTS) -> 
     build is to be solved whole."""
     if min_people <= 0 or size <= 0 or len(problem.people) < min_people:
         return []
-    names = sorted({slot["shift_name"] for slot in problem.slots})
-    groups = [names[start:start + size] for start in range(0, len(names), size)]
-    if len(groups) > 1 and len(groups[-1]) < min(size, 2):
-        groups[-2].extend(groups.pop())
+    groups = []
+    for names, people in _apart(problem):
+        if len(people) < min_people:
+            groups.append(names)
+            continue
+        split = [names[start:start + size] for start in range(0, len(names), size)]
+        if len(split) > 1 and len(split[-1]) < min(size, 2):
+            split[-2].extend(split.pop())
+        groups.extend(split)
     return groups if len(groups) > 1 else []
+
+
+def _apart(problem: Problem) -> List[Tuple[List[str], Set[str]]]:
+    """The shift types in sets that share nobody, each with the people who may
+    stand it, regular shifts before on-calls and then by name."""
+    standing: Dict[str, Set[str]] = {slot["shift_name"]: set() for slot in problem.slots}
+    for person, index in problem.legal:
+        standing[problem.slots[index]["shift_name"]].add(person)
+    order = lambda name: (name in problem.on_call, name)  # noqa: E731
+    sets: List[Tuple[List[str], Set[str]]] = []
+    for name in sorted(standing, key=order):
+        names, people = [name], set(standing[name])
+        apart = []
+        for other in sets:
+            if people & other[1]:
+                names, people = other[0] + names, people | other[1]
+            else:
+                apart.append(other)
+        sets = apart + [(names, people)]
+    return sorted(((sorted(names, key=order), people) for names, people in sets),
+                  key=lambda row: order(row[0][0]))
 
 
 def solve_chunks(problem: Problem, groups: List[List[str]], inputs: dict,

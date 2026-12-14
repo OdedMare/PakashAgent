@@ -95,7 +95,8 @@ def _phases(model: Model, time_limit: float, workers: int):
     only in the weights, so a hard week never trades a seat for evenness.
 
     When phase one leaves seats empty, a gaps phase keeps its coverage and
-    moves the empty seats to the end of the plan (`Model.gaps`), so a short
+    moves the empty seats to on-calls first and then to the end of the plan
+    (`Model.gaps`), so a short
     team fills the schedule in order and stops where it runs out; the gaps
     it settles are a ceiling for every later phase too, so evenness never
     scatters them back across the week.
@@ -122,7 +123,7 @@ def _phases(model: Model, time_limit: float, workers: int):
     model.cp.Add(coverage <= _value(first, coverage))
     gaps = sum(model.gaps)
     if model.gaps and _value(first, gaps):
-        # Seats stay empty: move them to the end of the plan (`Model.gaps`).
+        # Seats stay empty: on-calls first, then the latest (`Model.gaps`).
         # A board's kept rows stay kept; only what moves anyway is reordered.
         if kept is not None:
             model.cp.Add(kept >= _value(first, kept))
@@ -191,7 +192,8 @@ def _coverage_phase(model: Model, coverage, kept, seconds: float, workers: int):
 
 
 def _gaps_phase(model: Model, gaps, first, found, seconds: float, workers: int):
-    """The seats that must stay empty, as late in the plan as they can be.
+    """The seats that must stay empty: an on-call before a regular shift,
+    then as late in the plan as they can be.
     Starts from phase one's answer and falls back to it if it finds nothing."""
     _hint(model, first)
     model.cp.Minimize(gaps)

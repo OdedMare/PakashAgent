@@ -1906,6 +1906,9 @@ than change everything. Two cases, two answers:
 
 ## D54 — A team of thirty or more is solved in chunks of shifts *(extends D34)*
 
+> Amended by D63: on-calls come after the regular shifts, and shifts whose
+> people stand nothing else are one chunk.
+
 The manager asked that a large משמרות — thirty people and up — be solved
 in chunks rather than all at once: the shift types in alphabetical order,
 in pairs or more, each chunk scheduled on its own.
@@ -2181,3 +2184,28 @@ own shifts or the whole board.
 
 **What this gives up.** "Relevant" is what they *may* stand, not what they
 usually do: somebody with no list and no role limit sees every post.
+
+## D63 — When people run out, the כוננות stays empty, not the shift *(amends D34, D54)*
+
+**Context.** With כונן קוגנ added to שקמה, a build could leave "מאייש צהריים"
+empty while both evening on-calls beside it were staffed. Every empty seat
+cost the same, and a large team's chunks went by name, so "מאייש כונן…" took
+its people before "מאייש צהריים" was weighed.
+
+**Decision.**
+
+- **An on-call is left empty before any regular shift.** The number of empty
+  seats is settled first, as before; which seats they are is settled next:
+  on-calls, then the latest in the plan. On-call is the shift type's own
+  `is_on_call`. A team with no on-calls is priced exactly as it was.
+- **In a chunked build the on-calls are the last chunks**, so there a regular
+  shift may be filled at the cost of more than one on-call.
+- **Shifts whose people stand nothing else are one chunk.** Only shifts that
+  share people need splitting. A set that shares nobody with the rest and has
+  fewer than `MIN_PEOPLE` people is a small team and is solved whole.
+
+**Measured** on שקמה's setup, three weeks, three builds: 1–3 empty seats a
+week of 98 before, none after. With two מאיישים fewer: six a week empty, all
+of them night on-calls. On the 84-person radio team (no on-calls), without
+its free-text rules: 65 → 61 and 72–73 → 69 short cells, the same range of
+shifts per person, 4–5 → 7–8 seconds.

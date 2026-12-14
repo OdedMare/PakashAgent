@@ -39,6 +39,8 @@ class Problem:
         self.profile = profile or {}
         self.slots = slots
         self.shifts = index_shifts(self.profile.get("shifts") or [])
+        # The shift types that are a כוננות: the last to be given people (D63).
+        self.on_call = {name for name, row in self.shifts.items() if row.get("is_on_call")}
         self.employees = employees(self.profile)
         self.people = {text(person["name"]): person for person in self.employees}
         self.staff = [name for name, person in self.people.items()
