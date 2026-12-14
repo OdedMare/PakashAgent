@@ -15,7 +15,8 @@ from app.bl.audit.values import number, text
 
 
 class DoubleBookedCheck(AuditCheck):
-    """A repeated slot or two assignments starting on the same calendar date."""
+    """A repeated slot, or more assignments starting on one date than the
+    workplace allows one person (`max_shifts_per_day`, one unless stated)."""
 
     def run(self, data: AuditInput) -> List[dict]:
         seen: Dict[tuple, int] = {}
@@ -33,13 +34,15 @@ class DoubleBookedCheck(AuditCheck):
         ]
 
         cap = monthly_officer_limit(data.profile)
+        a_day = data.policy["max_shifts_per_day"]
         shifts = {}
         for employee, date, shift in seen:
             shifts.setdefault((employee, date), []).append(shift)
         for (employee, date), names in shifts.items():
-            if len(names) > 1:
+            if len(names) > a_day:
+                most = "ממשמרת אחת" if a_day == 1 else "מ-%d משמרות" % a_day
                 warnings.append(warning(DOUBLE_BOOKED, SEVERITY_WARNING,
-                    "%s משובץ/ת ליותר ממשמרת אחת ביום %s: %s" % (employee, date, ", ".join(names)),
+                    "%s משובץ/ת ליותר %s ביום %s: %s" % (employee, most, date, ", ".join(names)),
                     employee=employee, date=date))
         if cap is not None:
             officers = {p.get("name") for p in data.employees if p.get("rank_group") == "officer"}

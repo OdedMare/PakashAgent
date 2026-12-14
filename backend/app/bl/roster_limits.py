@@ -31,12 +31,13 @@ def monthly_officer_limit(profile):
 def apply_calendar_limits(model):
     problem = model.problem
     cap = problem.officer_cap
+    a_day = problem.policy["max_shifts_per_day"]
     daily_fixed = Counter((row["employee"], row["date"]) for row in problem.fixed)
     monthly_fixed = Counter((name, date[:7]) for name, shift, date in problem.month_rows)
     for pin in problem.pins:
         name, date = pin["employee"], pin["date"]
-        if daily_fixed[name, date] > 1:
-            raise AgentError("שיבוץ החובה של %s יוצר שתי משמרות ביום %s" % (name, date))
+        if daily_fixed[name, date] > a_day:
+            raise AgentError("שיבוץ החובה של %s יוצר %d משמרות ביום %s, מעל המותר" % (name, daily_fixed[name, date], date))
         if cap is not None and problem.people[name].get("rank_group") == "officer" and monthly_fixed[name, date[:7]] > cap:
             raise AgentError("שיבוץ החובה של %s חורג ממכסת הקצינים בחודש %s" % (name, date[:7]))
 
@@ -47,8 +48,8 @@ def apply_calendar_limits(model):
             daily[date].append(variable)
             monthly[date[:7]].append(variable)
         for date, variables in daily.items():
-            if len(variables) + daily_fixed[name, date] > 1:
-                model.at_most(variables, 1 - daily_fixed[name, date])
+            if len(variables) + daily_fixed[name, date] > a_day:
+                model.at_most(variables, max(0, a_day - daily_fixed[name, date]))
         if cap is not None and problem.people[name].get("rank_group") == "officer":
             for month, variables in monthly.items():
                 model.at_most(variables, cap - monthly_fixed[name, month])

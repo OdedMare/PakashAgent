@@ -80,7 +80,10 @@ def compile_rule(row, profile):
         return None
     if arrive and minutes(shifts[shift]["start_time"]) >= 12 * 60:
         return None
-    applicable = [p for p in people if not target or p.get("name") == target]
+    # Whoever stands no shift, or has no exits at all, has no departure this
+    # rule could miss. Everyone else must be on a cycle that can be computed.
+    applicable = [p for p in people if (not target or p.get("name") == target)
+                  and p.get("shift_qualification") != "not_relevant" and p.get("exit_pattern") != "none"]
     if not applicable or not all(day_cycles.day_cycle(home_profile(profile, p), p.get("exit_pattern")) and
                                  p.get("rotation_group") for p in applicable):
         return None

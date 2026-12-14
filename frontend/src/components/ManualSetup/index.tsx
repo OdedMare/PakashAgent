@@ -170,6 +170,7 @@ export function ManualSetup({
   const [maxWeeklyHours, setMaxWeeklyHours] = useState(number(audit.max_weekly_hours, 168));
   const [maxConsecutiveDays, setMaxConsecutiveDays] = useState(number(audit.max_consecutive_days, 11));
   const [minRestHours, setMinRestHours] = useState(number(audit.min_rest_hours, 8));
+  const [shiftsPerDay, setShiftsPerDay] = useState(number(audit.max_shifts_per_day, 1));
   // The rest of the unit standard is not edited here and is carried through
   // a save untouched; only the weekly shifts of סדיר and מילואים are.
   const [unitPolicy, setUnitPolicy] = useState<UnitPolicy>(() => record(profile.unit_policy) as UnitPolicy);
@@ -497,6 +498,7 @@ export function ManualSetup({
           max_weekly_hours: maxWeeklyHours,
           max_consecutive_days: maxConsecutiveDays,
           min_rest_hours: minRestHours,
+          max_shifts_per_day: shiftsPerDay,
         },
         unit_policy: unitPolicy,
         summary: "יחידה צבאית עם מבנה יציאות אישי לכל חייל/ת",
@@ -815,6 +817,7 @@ export function ManualSetup({
             <Field label="מקסימום שעות בשבוע"><input type="number" min={1} value={maxWeeklyHours} onChange={(e) => setMaxWeeklyHours(Number(e.target.value) || 1)} /></Field>
             <Field label="מקסימום ימים רצופים"><input type="number" min={1} value={maxConsecutiveDays} onChange={(e) => setMaxConsecutiveDays(Number(e.target.value) || 1)} /></Field>
             <Field label="מינימום מנוחה בין משמרות"><input type="number" min={0} value={minRestHours} onChange={(e) => setMinRestHours(Number(e.target.value) || 0)} /></Field>
+            <Field label="מקסימום משמרות לאדם ביום"><input type="number" min={1} max={4} value={shiftsPerDay} onChange={(e) => setShiftsPerDay(Math.min(4, Math.max(1, Math.round(Number(e.target.value)) || 1)))} /></Field>
           </div>
           <WeeklyShifts policy={unitPolicy} onChange={setUnitPolicy} />
         </SetupSection>

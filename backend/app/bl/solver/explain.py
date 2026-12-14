@@ -148,7 +148,7 @@ class _Board:
         clash = _clash(rows, slot, times, self.policy["min_rest_hours"])
         if clash:
             return clash
-        if any(row["date"] == day for row in rows):
+        if sum(row["date"] == day for row in rows) >= self.policy["max_shifts_per_day"]:
             return "daily"
         if (self.problem.officer_cap is not None and self.problem.people[name].get("rank_group") == "officer"
                 and self.monthly.get((name, day[:7]), 0) >= self.problem.officer_cap):

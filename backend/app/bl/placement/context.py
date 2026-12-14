@@ -3,6 +3,7 @@
 from typing import Dict, List, Optional
 
 from app.bl.audit import audit
+from app.bl.audit.roster import policy
 from app.bl.placement import values
 from app.bl.shared import warning_key
 from app.bl.scheduler import effective_availability
@@ -62,11 +63,15 @@ class PlacementContext:
         # `audit.py` writes Hebrew already; rewording it would be a second
         # voice describing the same fact.
         reasons = [values.text(row.get("message")) for row in caused]
-        booked_today = any(row["date"] == slot_date and row["shift"] != shift_name
-                           for row in self._by_employee.get(employee, []))
+        booked_today = sum(
+            row["date"] == slot_date and row["shift"] != shift_name
+            for row in self._by_employee.get(employee, [])
+        ) >= policy(self.profile)["max_shifts_per_day"]
         blocking = booked_today or any(
             row.get("code") == "unavailable"
             and (row.get("details") or {}).get("is_hard", True) is not False
+            # A second shift a day may be allowed (D59), never one that overlaps.
+            or row.get("code") == "short_rest" and row["details"]["rest_hours"] < 0
             for row in caused
         )
         eligible = values.is_eligible(self.profile, employee, shift_name, slot_date)

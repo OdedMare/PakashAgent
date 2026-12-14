@@ -8,6 +8,7 @@ change log.
 import datetime
 from typing import Optional
 
+from app.bl.audit.roster import policy
 from app.bl.change_plans.confirmed import apply_confirmed_change
 from app.bl.schedule_service.constants import (
     ACTION_ASSIGNED,
@@ -219,13 +220,15 @@ class ManualEditor:
         )
 
     def _publish(self, schedule_id: str, team_id: str) -> dict:
+        a_day = policy(self._repository.team_profile(team_id))["max_shifts_per_day"]
         booked = {}
         for row in self._repository.assignments(schedule_id, team_id):
             key = row["employee"], iso(row["date"])
-            if key in booked:
+            shifts = booked.setdefault(key, [])
+            if len(shifts) >= a_day:
                 raise ConflictError("אי אפשר לפרסם: %s משובץ/ת גם ל%s וגם ל%s ביום %s"
-                                    % (key[0], booked[key], row["shift"], key[1]))
-            booked[key] = row["shift"]
+                                    % (key[0], ", ".join(shifts), row["shift"], key[1]))
+            shifts.append(row["shift"])
         schedule = self._repository.set_schedule_status(
             schedule_id, team_id, "published"
         )

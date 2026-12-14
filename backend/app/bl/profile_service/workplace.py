@@ -177,4 +177,8 @@ def audit_policy(value: dict) -> dict:
             raise AgentError("%s חייב להיות מספר" % label)
         if offered < minimum:
             raise AgentError("%s אינו יכול להיות קטן מ־%s" % (label, minimum))
+    per_day = result.get("max_shifts_per_day", 1)
+    if isinstance(per_day, bool) or not isinstance(per_day, int) or not 1 <= per_day <= 4:
+        raise AgentError("מקסימום המשמרות לאדם ביום חייב להיות מספר שלם בין 1 ל-4")
+    result["max_shifts_per_day"] = per_day
     return result

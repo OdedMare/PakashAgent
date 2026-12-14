@@ -171,4 +171,7 @@ def policy(profile: Optional[dict]) -> dict:
         "min_rest_hours": number(
             stated.get("min_rest_hours"), _DEFAULT_MIN_REST_HOURS
         ),
+        # How many shifts one person may stand on one date (D59). Shifts that
+        # overlap stay apart whatever this says.
+        "max_shifts_per_day": max(1, int(number(stated.get("max_shifts_per_day"), 1))),
     }
