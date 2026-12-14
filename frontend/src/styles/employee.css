@@ -122,7 +122,8 @@
 
 .employee-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 0.35rem;
   border: 1px solid var(--border);
@@ -179,6 +180,8 @@
 
 .employee-tab-panel {
   display: grid;
+  /* A week wider than a phone scrolls inside its own frame, not the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 

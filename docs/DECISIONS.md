@@ -2152,3 +2152,32 @@ the kitchen and a conscript for קצין תורן.
 **What this gives up.** A soldier has one מעמד, so a reservist who is an
 officer counts as מילואים. A duty for officers that such people also stand
 has to be opened to all of מילואים.
+
+## D62 — A whole עמדה is read at once, and a soldier reads the ones that concern them
+
+**Context.** מכלול שקמה stands three posts (מובילט, מאייש, דלתא), each made of
+several small shifts and on-calls. The board could be narrowed to one shift
+type, never to "everything מאייש this week", and a soldier had either their
+own shifts or the whole board.
+
+**Decision.**
+
+- **A post is the shift's `purpose`, else the shift itself** — the reading
+  `placement/tiers.py` already uses for replacements, so no new field. In the
+  browser it is `lib/posts.ts`. A workplace with no shared purpose sees no
+  change at all.
+- **The shift filter takes one shift or a whole post**, on-calls included, on
+  the משמרת's board in every view and on the מכלול's.
+- **"לפי עמדה" draws a row per post**, each day listing its shifts in the order
+  of the day, with who is on them and what is missing. It only reads: placing
+  and dragging stay on the ordinary board, which clicking a post's name opens
+  filtered to it. It is drawn for a day and a week.
+- **A signed-in soldier gets "רלוונטי לי"**: the published schedule for the
+  shift types they may be placed on. The server names them (`my_shifts` on
+  `GET /api/employee/me`) with the solver's own rule (`solver.rows.eligible`),
+  so the page cannot call relevant a shift the solver would refuse. Nothing
+  new is disclosed: the whole published board was already theirs to read, and
+  no reason is shown (D14, D16).
+
+**What this gives up.** "Relevant" is what they *may* stand, not what they
+usually do: somebody with no list and no role limit sees every post.

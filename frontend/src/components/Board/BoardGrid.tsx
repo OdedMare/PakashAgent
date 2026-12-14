@@ -4,6 +4,7 @@ import { ArrowDownAZ, Check, Trash2, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { buildPalette } from "@/components/Management/palette";
+import { passesShift, type PostShift } from "@/lib/posts";
 import type { Assignment, CardPerson, Closure, Constraint, Schedule } from "@/types";
 
 import type { AgentTouch } from "./agentTouch";
@@ -49,6 +50,7 @@ export const BoardGrid = memo(function BoardGrid({
   roles,
   people,
   filters,
+  postShifts,
   dark,
   readOnly = false,
   touches,
@@ -73,6 +75,8 @@ export const BoardGrid = memo(function BoardGrid({
   /** Employee name -> who they are, for the card's identity lines. */
   people: Record<string, CardPerson>;
   filters: BoardFilters;
+  /** The workplace's shifts with their posts, for a filter naming a post. */
+  postShifts: PostShift[];
   dark: boolean;
   readOnly?: boolean;
   /** Cells the agent is currently pointing at, keyed by `shift|date`. The
@@ -201,8 +205,8 @@ export const BoardGrid = memo(function BoardGrid({
   const order = useShiftOrder({ shifts: index.shifts });
   const shiftFilter = filters.shift;
   const shifts = useMemo(
-    () => order.shifts.filter((name) => !shiftFilter || name === shiftFilter),
-    [order.shifts, shiftFilter],
+    () => order.shifts.filter((name) => passesShift(postShifts, name, shiftFilter)),
+    [order.shifts, postShifts, shiftFilter],
   );
 
   // Escape puts a picked card back down. Bound on the window because the

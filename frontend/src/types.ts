@@ -384,7 +384,8 @@ export interface ComplexTeam {
   /** The מכלול's own schedule, on which the organic teams' people stand. */
   pool?: boolean;
   has_profile: boolean;
-  shifts: { name: string; start_time: string; end_time: string }[];
+  /** `purpose` is the post the shift belongs to (`lib/posts.ts`). */
+  shifts: { name: string; start_time: string; end_time: string; purpose?: string }[];
   employees: number;
 }
 
@@ -1116,6 +1117,8 @@ export interface EmployeeView {
    *  not have to compare a grid against memory to find out. */
   unseen: number;
   shifts: Record<string, unknown>[];
+  /** The shift types they may be placed on (D62). */
+  my_shifts?: string[];
   /** Their own מכלול duties, a week back to eight weeks ahead (D44). Shown
    *  whether or not a week is published: the מכלול commander sets them. */
   duties?: { duty_date: string; duty_type: string; blocks: boolean }[];

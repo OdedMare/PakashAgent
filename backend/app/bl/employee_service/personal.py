@@ -4,11 +4,12 @@ import datetime
 from typing import Any, Dict, List
 
 from app.bl import complex_roster
-from app.bl.audit import personal_summary
+from app.bl.audit import counts_toward_staffing, personal_summary
 from app.bl.complex_soldiers import complex_for_soldier
+from app.bl.solver.rows import eligible
 from app.common.time_context import israel_today
 from app.bl.employee_service.values import (
-    iso_date, shifts, text, window,
+    employees, iso_date, shifts, text, window,
 )
 
 # How many of the newest change-log rows are searched, and how many naming
@@ -60,6 +61,9 @@ class PersonalView:
             "changes": changes,
             "unseen": sum(1 for row in changes if row.get("is_new")),
             "shifts": shifts(profile),
+            # The shift types they may stand, so they can read who is on
+            # those without the rest of the board (D62).
+            "my_shifts": relevant_shifts(profile, name),
             "duties": self._duties(team_id, employee),
         }
 
@@ -123,6 +127,21 @@ class PersonalView:
             naming = sorted(naming + self._naming(stands, name),
                             key=lambda row: row["created_at"], reverse=True)
         return mark_unseen(naming[:_LOG_KEEP], identity.get("acknowledged_at"))
+
+
+def relevant_shifts(profile: dict, employee: str) -> List[str]:
+    """The shift types this person may be placed on, as the solver reads it
+    (`solver.rows.eligible`): their allowed shifts, their role and team, and
+    what their advanced options close to them. Nobody's reasons, only names."""
+    person = next((row for row in employees(profile)
+                   if text(row.get("name")) == employee), None)
+    if person is None:
+        return []
+    declared = shifts(profile)
+    shadow = not counts_toward_staffing(person, profile)
+    return [text(row.get("name")) for row in declared
+            if text(row.get("name"))
+            and eligible(person, text(row.get("name")), row, declared, shadow)]
 
 
 def teammates(assignments: List[dict], employee: str) -> List[dict]:

@@ -39,6 +39,7 @@ export { addDays, weekDates } from "./dates";
 export interface BoardFilters {
   employee: string;
   role: string;
+  /** One shift's name, or a whole post (`postFilter`, `lib/posts.ts`). */
   shift: string;
   /** Show only cells carrying a warning. */
   conflictsOnly: boolean;

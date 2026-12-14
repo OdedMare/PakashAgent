@@ -2,21 +2,27 @@
 
 import { Filter, UserMinus, X } from "lucide-react";
 
-import { allShifts, NO_FOCUS, shiftsOf, soldiersOf, type Focus, type Unit } from "./figures";
+import { PostToggle, ShiftFilter } from "@/components/Board/ShiftFilter";
+
+import { allPosts, allShifts, NO_FOCUS, shiftShown, shiftsOf, soldiersOf, type Focus, type Unit } from "./figures";
 
 /** Narrowing the combined board, in the משמרת board's own filter bar
- *  (`board-filters`): a משמרת, a shift type, one soldier, and "רק חוסרים".
+ *  (`board-filters`): a משמרת, a shift or a whole post, one soldier, and
+ *  "רק חוסרים"; and "לפי עמדה", which changes how the rows are gathered.
  *  It hides; it never changes a row, and the tiles above keep counting
  *  every soldier of the משמרות and shift types chosen. */
 export function CommanderFilters({
-  units, focus, onChange,
+  units, focus, byPost, onByPost, onChange,
 }: {
   units: Unit[];
   focus: Focus;
+  byPost: boolean;
+  onByPost: (on: boolean) => void;
   onChange: (next: Focus) => void;
 }) {
   const unit = units.find((row) => row.id === focus.unit) ?? null;
   const shifts = unit ? shiftsOf(unit) : allShifts(units);
+  const posts = allPosts(unit ? [unit] : units);
   const soldiers = soldiersOf(unit ? [unit] : units);
   const active = Boolean(focus.unit || focus.shift || focus.soldier || focus.gapsOnly);
   return (
@@ -27,20 +33,23 @@ export function CommanderFilters({
         value={focus.unit ?? ""}
         allLabel="כל המשמרות"
         options={units.map((row) => ({ value: row.id, label: row.name }))}
-        onChange={(value) => onChange({
-          ...focus, unit: value || null,
-          // A shift type or soldier the chosen משמרת does not have would
-          // leave an empty board with no visible reason.
-          shift: value && focus.shift && !shiftsOf(units.find((row) => row.id === value)!).includes(focus.shift)
-            ? null : focus.shift,
-          soldier: value && focus.soldier && !focus.soldier.startsWith(`${value}:`) ? null : focus.soldier,
-        })}
+        onChange={(value) => {
+          const next = units.find((row) => row.id === value);
+          onChange({
+            ...focus, unit: value || null,
+            // A shift type or soldier the chosen משמרת does not have would
+            // leave an empty board with no visible reason.
+            shift: next && !shiftsOf(next).some((name) => shiftShown(next, name, focus)) ? null : focus.shift,
+            soldier: value && focus.soldier && !focus.soldier.startsWith(`${value}:`) ? null : focus.soldier,
+          });
+        }}
       />
-      <Select
+      <ShiftFilter
         label="סוג משמרת"
         value={focus.shift ?? ""}
         allLabel="כל הסוגים"
-        options={shifts.map((name) => ({ value: name, label: name }))}
+        posts={posts}
+        shifts={shifts}
         onChange={(value) => onChange({ ...focus, shift: value || null })}
       />
       <Select
@@ -51,6 +60,7 @@ export function CommanderFilters({
         onChange={(value) => onChange({ ...focus, soldier: value || null })}
       />
       <div className="board-filter-toggles">
+        {posts.length ? <PostToggle on={byPost} onChange={onByPost} /> : null}
         <button type="button" className={`board-toggle${focus.gapsOnly ? " is-on" : ""}`}
           aria-pressed={focus.gapsOnly} onClick={() => onChange({ ...focus, gapsOnly: !focus.gapsOnly })}>
           <span aria-hidden="true"><UserMinus size={13} /></span>

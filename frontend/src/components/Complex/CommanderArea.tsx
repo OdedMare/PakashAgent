@@ -44,6 +44,7 @@ import { UnitTools, type Tool } from "./UnitTools";
 import { UnitsView } from "./UnitsView";
 import { useCommanderBoard } from "./useCommander";
 import { ErrorToast } from "@/components/Management/ErrorToast";
+import { filteredPost } from "@/lib/posts";
 
 type View = "board" | "duties" | "units" | "organic" | Tool;
 
@@ -93,6 +94,7 @@ export function CommanderArea({
   const dark = theme === "dark";
   const [view, setView] = useState<View>("board");
   const [focus, setFocus] = useState<Focus>(NO_FOCUS);
+  const [byPost, setByPost] = useState(false);
   useGuideSurface("commander");
 
   // The agent drawer, as in the משמרת: open beside the board on a wide
@@ -459,7 +461,7 @@ export function CommanderArea({
                   />
                 </div>
 
-                <CommanderFilters units={units} focus={focus} onChange={setFocus} />
+                <CommanderFilters units={units} focus={focus} byPost={byPost} onByPost={setByPost} onChange={setFocus} />
 
                 {shown.length === 0 ? (
                   <p className="cmd-empty">עדיין לא שויכו משמרות למכלול. צוות משמרות זהב משייך אותן.</p>
@@ -469,10 +471,15 @@ export function CommanderArea({
                     days={days}
                     today={localToday()}
                     focus={focus}
+                    byPost={byPost}
                     dark={dark}
                     hueOf={hueOf}
                     busy={busy}
-                    onFocusShift={(unit, shift) => setFocus({ ...focus, unit, shift })}
+                    onFocusShift={(unit, shift) => {
+                      // A post opens shift by shift: the detail its one row gathered.
+                      if (filteredPost(shift)) setByPost(false);
+                      setFocus({ ...focus, unit, shift });
+                    }}
                     onEnter={enter}
                     onChat={(unit) => openAgent(unit)}
                   />

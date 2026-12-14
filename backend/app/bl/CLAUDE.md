@@ -22,7 +22,7 @@ tables which module owns what. `importer/` reads the workplace's own files in an
 | `solver/` | **The OR-Tools CP-SAT constraint solver that assigns every schedule** (D34), and holds the existing board when a change is absorbed (D37). No model |
 | `changes/` | Conversational edits and the change log |
 | `chat/` | **The agent**: one saved conversation per manager, plans prepared per turn and applied only on approval (see below) |
-| `employee_service/` | Identity claims, the personal view, constraint requests, swaps, the unread-change mark |
+| `employee_service/` | Identity claims, the personal view (with `my_shifts`, the shift types they may stand as the solver reads it, D62), constraint requests, swaps, the unread-change mark |
 | `learn/` | Candidate rules from the manager's repeated corrections. Proposes only |
 | `schedule_service/` | Persistence and orchestration around all three: propose, confirm, apply |
 | `audit/` | **Pure-Python advisory checks. No LLM.** Also the fairness arithmetic the stats and the employee area read |

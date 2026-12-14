@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Filter, UserMinus, X } from "lucide-react";
 
+import { PostToggle, ShiftFilter } from "./ShiftFilter";
 import type { BoardFilters } from "./useBoard";
 
 /** Narrowing the board down to what the manager is looking for.
@@ -23,6 +24,9 @@ export function FilterBar({
   employees,
   roles,
   shifts,
+  posts,
+  byPost,
+  onByPost,
   active,
   onChange,
   onClear,
@@ -31,6 +35,11 @@ export function FilterBar({
   employees: string[];
   roles: string[];
   shifts: string[];
+  /** The posts that gather several shifts (`lib/posts.ts`). */
+  posts: string[];
+  byPost: boolean;
+  /** Absent where the view cannot be drawn post by post (two weeks, a month). */
+  onByPost?: (on: boolean) => void;
   active: boolean;
   onChange: (next: Partial<BoardFilters>) => void;
   onClear: () => void;
@@ -60,15 +69,17 @@ export function FilterBar({
           onChange={(role) => onChange({ role })}
         />
       ) : null}
-      <Select
+      <ShiftFilter
         label="משמרת"
         value={filters.shift}
-        options={shifts}
+        posts={posts}
+        shifts={shifts}
         allLabel="כל המשמרות"
         onChange={(shift) => onChange({ shift })}
       />
 
       <div className="board-filter-toggles">
+        {onByPost && posts.length ? <PostToggle on={byPost} onChange={onByPost} /> : null}
         <Toggle
           on={filters.conflictsOnly}
           onClick={() => onChange({ conflictsOnly: !filters.conflictsOnly })}

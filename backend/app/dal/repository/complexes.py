@@ -260,6 +260,8 @@ def _team_summary(row: dict) -> dict:
                 "name": str(shift["name"]),
                 "start_time": str(shift.get("start_time") or ""),
                 "end_time": str(shift.get("end_time") or ""),
+                # The post it belongs to: what the board groups by (D62).
+                "purpose": str(shift.get("purpose") or ""),
             })
     employees = profile.get("employees") or []
     return {

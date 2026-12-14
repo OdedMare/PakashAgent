@@ -3,11 +3,14 @@
 import { AlertTriangle, Eye, LogIn, MessagesSquare, Users } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { PostRow } from "@/components/Board/PostGrid";
 import { shortDate } from "@/components/DateInput";
 import { hebrewWeekday, isWeekend } from "@/components/Management/Calendar";
 import { colorStyle } from "@/components/Management/palette";
 
-import { readCell, shiftsOf, type Focus, type Unit } from "./figures";
+import { filteredPost, postFilter, postsOf } from "@/lib/posts";
+
+import { readCell, shiftShown, shiftsOf, type Focus, type Unit } from "./figures";
 
 /** Every משמרת of the מכלול on one grid: a band per משמרת, a row per shift
  *  type, a column per day, the same cards and colours the משמרת's own board
@@ -18,6 +21,7 @@ export function ComplexGrid({
   days,
   today,
   focus,
+  byPost,
   dark,
   hueOf,
   busy,
@@ -29,9 +33,12 @@ export function ComplexGrid({
   days: string[];
   today: string;
   focus: Focus;
+  /** A row per post, its shifts gathered in the cell (D62). */
+  byPost: boolean;
   dark: boolean;
   hueOf: (name: string) => number;
   busy: boolean;
+  /** `shift` is one shift, or a whole post (`postFilter`). */
   onFocusShift: (unit: string, shift: string) => void;
   onEnter: (unit: string) => void;
   onChat: (unit: string) => void;
@@ -77,6 +84,7 @@ export function ComplexGrid({
               days={days}
               today={today}
               focus={focus}
+              byPost={byPost}
               dark={dark}
               hueOf={hueOf}
               busy={busy}
@@ -93,8 +101,8 @@ export function ComplexGrid({
 
 /** The shift rows of one משמרת the filters leave in. */
 function rowsOf(unit: Unit, days: string[], focus: Focus): string[] {
-  return shiftsOf(unit).filter((name) => {
-    if (focus.shift && name !== focus.shift) return false;
+  const rows = shiftsOf(unit).filter((name) => {
+    if (!shiftShown(unit, name, focus)) return false;
     const cells = days.map((day) => readCell(unit, name, day));
     if (focus.soldier) {
       const [id, ...rest] = focus.soldier.split(":");
@@ -104,6 +112,9 @@ function rowsOf(unit: Unit, days: string[], focus: Focus): string[] {
     if (focus.gapsOnly && !cells.some((cell) => cell && cell.seats > cell.filled)) return false;
     return true;
   });
+  if (!filteredPost(focus.shift)) return rows;
+  // One post on its own reads as its day does: morning, meals, noon, night.
+  return postsOf(unit.shifts).flatMap((post) => post.shifts.map((row) => row.name)).filter((name) => rows.includes(name));
 }
 
 /** "filled/seats" for a day over what is on screen — the board's own pill. */
@@ -112,7 +123,7 @@ function DayCoverage({ units, day, focus }: { units: Unit[]; day: string; focus:
   let filled = 0;
   for (const unit of units) {
     for (const shift of shiftsOf(unit)) {
-      if (focus.shift && shift !== focus.shift) continue;
+      if (!shiftShown(unit, shift, focus)) continue;
       const cell = readCell(unit, shift, day);
       if (!cell) continue;
       seats += cell.seats;
@@ -128,13 +139,14 @@ function DayCoverage({ units, day, focus }: { units: Unit[]; day: string; focus:
 }
 
 function UnitBand({
-  unit, shifts, days, today, focus, dark, hueOf, busy, onFocusShift, onEnter, onChat,
+  unit, shifts, days, today, focus, byPost, dark, hueOf, busy, onFocusShift, onEnter, onChat,
 }: {
   unit: Unit;
   shifts: string[];
   days: string[];
   today: string;
   focus: Focus;
+  byPost: boolean;
   dark: boolean;
   hueOf: (name: string) => number;
   busy: boolean;
@@ -188,6 +200,22 @@ function UnitBand({
 
       {shifts.length === 0 ? (
         <div className="cmd-band-empty">לא הוגדרו סוגי משמרות במשמרת הזו.</div>
+      ) : byPost ? (
+        postsOf(shifts.map((name) => unit.shifts.find((row) => row.name === name) ?? { name })).map((post) => (
+          <PostRow key={post.name} post={post} dates={days} today={today} dark={dark}
+            hueOf={(name) => hueOf(`${unit.id}:${name}`)}
+            only={focus.soldier?.startsWith(`${unit.id}:`) ? focus.soldier.slice(unit.id.length + 1) : undefined}
+            onPick={(name) => onFocusShift(unit.id, postFilter(name))}
+            read={(shift, day) => {
+              const cell = readCell(unit, shift, day);
+              if (!cell) return null;
+              if (!cell.seats && !cell.names.length) return undefined;
+              return {
+                missing: Math.max(0, cell.seats - cell.filled),
+                people: cell.names.map((name) => ({ name, shadow: cell.shadows.has(name) })),
+              };
+            }} />
+        ))
       ) : (
         shifts.map((shift) => {
           const hours = unit.shifts.find((row) => row.name === shift);

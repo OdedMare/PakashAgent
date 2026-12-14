@@ -1,10 +1,12 @@
 import { orderByName } from "@/components/Board/shiftOrder";
+import { passesShift, sharedPosts } from "@/lib/posts";
 import type { ComplexBoard, ComplexPeriod } from "@/types";
 
 export type Unit = ComplexBoard["teams"][number];
 
 /** What the board narrows to. `unit` and `shift` choose rows (and drive
- *  the tiles); `soldier` (`<unit id>:<name>`) and `gapsOnly` only hide —
+ *  the tiles) -- `shift` one shift or a whole post (`lib/posts.ts`);
+ *  `soldier` (`<unit id>:<name>`) and `gapsOnly` only hide —
  *  like the משמרת's own `FilterBar`, they never change what is counted. */
 export interface Focus {
   unit: string | null;
@@ -38,6 +40,16 @@ export function allShifts(units: Unit[]): string[] {
     for (const shift of shiftsOf(unit)) if (!names.includes(shift)) names.push(shift);
   }
   return names;
+}
+
+/** The posts of the משמרות on the board that gather several shifts. */
+export function allPosts(units: Unit[]): string[] {
+  return [...new Set(units.flatMap((unit) => sharedPosts(unit.shifts)))];
+}
+
+/** Whether the shift filter leaves this shift of this משמרת in. */
+export function shiftShown(unit: Unit, shift: string, focus: Focus): boolean {
+  return passesShift(unit.shifts, shift, focus.shift);
 }
 
 /** One cell of the combined board: the seats the stored grid asks for and
@@ -112,7 +124,7 @@ export function figuresOf(units: Unit[], days: string[], focus: Focus): Figures 
     if (touching.length && touching.every((p) => p.status === "published")) figures.published += 1;
     figures.warnings += touching.reduce((sum, p) => sum + p.warnings, 0);
     for (const shift of shiftsOf(unit)) {
-      if (focus.shift && shift !== focus.shift) continue;
+      if (!shiftShown(unit, shift, focus)) continue;
       for (const day of days) {
         const cell = readCell(unit, shift, day);
         if (!cell) continue;

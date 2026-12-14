@@ -499,7 +499,7 @@ function ShiftTimes({
  *  Whole-day warnings (`shift === ""`) reach this cell too and are skipped:
  *  they are about the date, not about this shift's staffing.
  */
-function missingFrom(
+export function missingFrom(
   warnings: ScheduleWarning[],
   shift: string,
   date: string,

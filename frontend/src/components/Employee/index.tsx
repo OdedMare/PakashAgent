@@ -8,6 +8,7 @@ import {
   Check,
   ClipboardList,
   LayoutGrid,
+  ListFilter,
   LogOut,
   Moon,
   Sun,
@@ -26,6 +27,7 @@ import { ComplexTeams } from "./ComplexTeams";
 import { ConstraintForm } from "./ConstraintForm";
 import { IdentityGate } from "./IdentityGate";
 import { MyShifts } from "./MyShifts";
+import { RelevantShifts } from "./RelevantShifts";
 import { SWAP_THEIRS_ID, SwapPanel } from "./SwapPanel";
 import { useEmployee } from "./useEmployee";
 import { shortDate } from "@/components/DateInput";
@@ -134,7 +136,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
           the reading column hides most of it behind a sideways scroll. */}
       <main
         id="main-content"
-        className={section === "schedule" || section === "teams" ? "employee-main is-wide" : "employee-main"}
+        className={section === "schedule" || section === "relevant" || section === "teams" ? "employee-main is-wide" : "employee-main"}
       >
         {/* What moved since this person last looked (D16). Above everything
             because it is the reason to open the app at all — an employee
@@ -168,6 +170,13 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
             badge={pendingCount(view)}
             tour="employee-requests-tab"
             onClick={() => goToRequests({})}
+          />
+          <EmployeeTab
+            active={section === "relevant"}
+            icon={<ListFilter size={16} />}
+            label="רלוונטי לי"
+            tour="employee-relevant-tab"
+            onClick={() => setSection("relevant")}
           />
           <EmployeeTab
             active={section === "schedule"}
@@ -237,6 +246,14 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
 
           {section === "teams" ? <ComplexTeams /> : null}
 
+          {section === "relevant" ? (
+            view.schedule ? (
+              <RelevantShifts view={view} schedule={view.schedule} dark={theme === "dark"} />
+            ) : (
+              <NoPublishedSchedule />
+            )
+          ) : null}
+
           {section === "schedule" ? (
             view.schedule ? (
               <section className="employee-panel employee-board">
@@ -269,7 +286,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
   );
 }
 
-type EmployeeSection = "mine" | "requests" | "schedule" | "teams";
+type EmployeeSection = "mine" | "requests" | "relevant" | "schedule" | "teams";
 
 const SWAP_PANEL_ID = "employee-swaps";
 const CONSTRAINT_FORM_ID = "employee-constraint-form";

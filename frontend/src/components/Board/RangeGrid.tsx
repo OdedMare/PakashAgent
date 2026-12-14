@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { displayDate, shortDate } from "@/components/DateInput";
 import { hebrewWeekday, isWeekend } from "@/components/Management/Calendar";
 import { buildPalette, colorStyle } from "@/components/Management/palette";
+import { passesShift, type PostShift } from "@/lib/posts";
 import type { Assignment, CardPerson, Closure, Schedule } from "@/types";
 
 import type { AgentTouch } from "./agentTouch";
@@ -47,6 +48,7 @@ export function RangeGrid({
   roles,
   people,
   filters,
+  postShifts,
   dark,
   busy = false,
   touches,
@@ -68,6 +70,8 @@ export function RangeGrid({
   roles: Record<string, string>;
   people: Record<string, CardPerson>;
   filters: BoardFilters;
+  /** The workplace's shifts with their posts, for a filter naming a post. */
+  postShifts: PostShift[];
   dark: boolean;
   /** The span is still being read. The dates are drawn at once — they come
    *  from `start` and `end` alone — but nothing is claimed about them. */
@@ -203,7 +207,7 @@ export function RangeGrid({
                   ? []
                   : order.shifts
                       .filter(
-                        (shift) => !filters.shift || shift === filters.shift,
+                        (shift) => passesShift(postShifts, shift, filters.shift),
                       )
                       .map((shift) => {
                         const slot = index.slot(shift, date);

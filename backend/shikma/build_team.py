@@ -3,7 +3,7 @@
 הסקריפט לא משבץ משמרות. הוא פותח במערכת:
   * שבעה צוותים אורגניים, כל אחד עם האנשים והיציאות שלו. המפקד שלו מאשר חופשים ומטלות
   * את מכלול שקמה ואת הסידור המשותף שלו, "סידור שקמה"
-  * בסידור: סוגי המשמרות של מובילת, מאייש ודלתא, מי מוסמך לכל עמדה, הכללים והגבולות
+  * בסידור: סוגי המשמרות של מובילט, מאייש ודלתא, מי מוסמך לכל עמדה, הכללים והגבולות
 
 את השיבוץ עצמו בונה אחר כך מפקד המכלול מהמסך.
 
@@ -33,6 +33,8 @@ WEEK = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שי�
 
 MORNING, NOON, NIGHT = "בוקר", "צהריים", "כונן לילה"
 NOON_BREAK, EVENING_BREAK = "כונן הפסקת צהריים", "כונן הפסקת ערב"
+# כונן קוגנ: עוד מאייש אחד בכוננות, לצד הכונן הרגיל, בכל ארוחה ובלילה.
+KOGNA_NOON, KOGNA_EVENING, KOGNA_NIGHT = "כונן קוגנ צהריים", "כונן קוגנ ערב", "כונן קוגנ לילה"
 # שם -> (התחלה, סיום, סוג, משקל עומס). None = ברירת המחדל של המערכת.
 # כונן לילה הוא הלילה שאחרי אותו יום, ולכן מתחיל ב-23:59 ולא ב-00:00.
 HOURS = {
@@ -41,10 +43,13 @@ HOURS = {
     NOON: ("16:00", "00:00", "regular", None),
     EVENING_BREAK: ("19:00", "20:00", "on_call", 0.5),
     NIGHT: ("23:59", "08:00", "on_call", None),
+    KOGNA_NOON: ("12:00", "13:00", "on_call", 0.5),
+    KOGNA_EVENING: ("19:00", "20:00", "on_call", 0.5),
+    KOGNA_NIGHT: ("23:59", "08:00", "on_call", None),
 }
 POSTS = {
-    "מובילת": [MORNING, NOON, NIGHT],
-    "מאייש": [MORNING, NOON_BREAK, NOON, EVENING_BREAK, NIGHT],
+    "מובילט": [MORNING, NOON, NIGHT],
+    "מאייש": [MORNING, NOON_BREAK, KOGNA_NOON, NOON, EVENING_BREAK, KOGNA_EVENING, NIGHT, KOGNA_NIGHT],
     "דלתא": [MORNING, NOON, NIGHT],
 }
 
@@ -56,7 +61,7 @@ CYCLES = {
               "anchor_date": "2026-12-03"},
 }
 EXITS = {None: "none", "חמשושים": "hamshushim", "יומיות": "daily"}
-ROLES = {"מובילת": "מובילת", "מאייש": "מאייש", "דלתא": "דלתא", None: "חייל/ת"}
+ROLES = {"מובילט": "מובילט", "מאייש": "מאייש", "דלתא": "דלתא", None: "חייל/ת"}
 
 # עד שתי משמרות לאדם ביום, בלי מינימום מנוחה ביניהן. משמרות חופפות לא משובצות לאותו אדם.
 LIMITS = {"max_weekly_hours": 3000, "max_consecutive_days": 12, "min_rest_hours": 0, "max_shifts_per_day": 2}
@@ -72,12 +77,16 @@ def shift_name(post: str, kind: str) -> str:
 
 def build_rules() -> list[dict]:
     rules = []
-    for post in POSTS:
-        morning, night = shift_name(post, MORNING), shift_name(post, NIGHT)
-        rules += [f"אין לשבץ {morning} אחרי {night}",
-                  f"אין לשבץ שני {night} ברצף",
-                  f"אין לשבץ {night} לפני יציאה הביתה",
-                  f"אין לשבץ {morning} בבוקר שבו עולים לבסיס"]
+    for post, kinds in POSTS.items():
+        morning = shift_name(post, MORNING)
+        nights = [shift_name(post, kind) for kind in (NIGHT, KOGNA_NIGHT) if kind in kinds]
+        for night in nights:
+            rules += [f"אין לשבץ {morning} אחרי {night}",
+                      f"אין לשבץ שני {night} ברצף",
+                      f"אין לשבץ {night} לפני יציאה הביתה"]
+        # גם לילה מסוג אחד ולמחרת מהסוג השני הם שני לילות ברצף.
+        rules += [f"אין לשבץ {a} אחרי {b}" for a in nights for b in nights if a != b]
+        rules.append(f"אין לשבץ {morning} בבוקר שבו עולים לבסיס")
     return [{"text": text, "priority": "hard"} for text in rules]
 
 

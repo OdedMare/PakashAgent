@@ -3937,3 +3937,90 @@ button.week-rail-day:focus-visible {
   min-height: 44px;
   font-size: 0.72rem;
 }
+
+/* -- a row per post (D62) -------------------------------------------------- */
+
+.post-hours {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-hours > span[dir] {
+  white-space: nowrap;
+}
+
+.board-cell.post-cell {
+  gap: 0.3rem;
+}
+
+.post-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.3rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: var(--radius-sm);
+}
+
+.post-line + .post-line {
+  border-top: 1px solid var(--border);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.post-line.is-mine {
+  background: var(--primary-soft);
+}
+
+.post-line-kind {
+  flex: 1 0 100%;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+.post-person {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.post-person.is-overlap {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.post-person.is-me {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* Scrolled to, a day stops beside the post's column rather than under it. */
+.is-posts .board-dayhead {
+  scroll-margin-inline-start: 9rem;
+}
+
+.relevant-choice {
+  margin-block: 0.6rem;
+}
+
+@media (max-width: 620px) {
+  /* The post's column stays put while the days scroll past it. */
+  .board-grid.is-posts {
+    grid-template-columns: 6.4rem repeat(var(--board-days, 7), minmax(8.5rem, 1fr));
+  }
+
+  .is-posts .board-dayhead {
+    scroll-margin-inline-start: 6.4rem;
+  }
+
+  .is-posts .board-rowhead {
+    padding-inline: 0.5rem;
+  }
+}

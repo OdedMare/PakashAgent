@@ -40,6 +40,8 @@ import { useRosterMaps } from "./useRosterMaps";
 import { BoardLoading, BoardLoadError, EmptyWeek } from "./BoardStates";
 import { covers, statsFor, EMPTY_STATS } from "./boardStats";
 import { AgentTouchBar } from "./AgentTouchBar";
+import { PostBoard } from "./PostBoard";
+import { postFilter, readPostShifts, sharedPosts } from "@/lib/posts";
 
 const NO_CONSTRAINTS: Constraint[] = [];
 
@@ -284,6 +286,11 @@ export function Board({
   );
 
   const { roster, roles, roleOptions, people } = useRosterMaps(overview);
+  // The posts the shifts belong to: what the filter offers whole, and what
+  // "לפי עמדה" draws a row of (D62).
+  const postShifts = useMemo(() => readPostShifts(overview?.profile?.shifts), [overview?.profile?.shifts]);
+  const posts = useMemo(() => sharedPosts(postShifts), [postShifts]);
+  const [byPost, setByPost] = useState(false);
 
   // The filter's shift list reads in the same order the board's rows do —
   // א-ב. A dropdown that disagrees with the grid beside it is the
@@ -488,6 +495,8 @@ export function Board({
                   employees={roster}
                   roles={roleOptions}
                   shifts={shiftOptions}
+                  posts={posts}
+                  byPost={byPost}
                   active={board.filtersActive}
                   onChange={board.setFilters}
                   onClear={board.clearFilters}
@@ -507,6 +516,7 @@ export function Board({
               roles={roles}
               people={people}
               filters={board.filters}
+              postShifts={postShifts}
               dark={dark}
               busy={board.rangeBusy}
               touches={touches}
@@ -585,11 +595,31 @@ export function Board({
             employees={roster}
             roles={roleOptions}
             shifts={shiftOptions}
+            posts={posts}
+            byPost={byPost}
+            onByPost={setByPost}
             active={board.filtersActive}
             onChange={board.setFilters}
             onClear={board.clearFilters}
           />
 
+          {byPost && posts.length ? (
+            <PostBoard
+              schedule={schedule}
+              dates={dates}
+              today={board.today}
+              shifts={postShifts}
+              employees={roster}
+              roles={roles}
+              people={people}
+              filters={board.filters}
+              dark={dark}
+              onPick={(post) => {
+                board.setFilters({ shift: postFilter(post) });
+                setByPost(false);
+              }}
+            />
+          ) : (
           <BoardGrid
               schedule={schedule}
               dates={dates}
@@ -599,6 +629,7 @@ export function Board({
               roles={roles}
               people={people}
               filters={board.filters}
+              postShifts={postShifts}
               dark={dark}
               readOnly={schedule.status === "published"}
               touches={touches}
@@ -612,6 +643,7 @@ export function Board({
               onClearDay={writable ? clearDay : undefined}
               onOpenDate={board.openDay}
           />
+          )}
         </>
       ) : (
         <EmptyWeek
