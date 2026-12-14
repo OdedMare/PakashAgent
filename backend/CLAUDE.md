@@ -71,7 +71,7 @@ python -m benchmarks.solver_bench --save before.json   # solver quality and time
 - `bl/complex_duties/` — the מכלול's duties (תורנויות): types the commander
   defines, and one soldier on one duty for a whole day. A write is checked
   (the soldier is on the team's roster and serving, the type is on and runs
-  that weekday, a seat is free), logged in the soldier's team as
+  that weekday, a seat is free, the soldier's מעמד is one it is open to — D61), logged in the soldier's team as
   `commander:<id>`, and told to that team's commander. The day is blocked
   by `records.availability()`, which projects it as a `duty` with no hours.
   A duty on a draft shift vacates it and opens a keep-existing refill

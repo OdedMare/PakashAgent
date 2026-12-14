@@ -2126,3 +2126,29 @@ count of soldiers, and a soldier saw the מכלול's board but not who is where
   מכלול commander.
 - **The share link alone does not show this.** It carries no identity (D10);
   it keeps showing the published board.
+
+## D61 — A מכלול duty says which מעמד may stand it *(extends D44)*
+
+**Context.** Officers may stand some duties and not others, and the reverse.
+Every duty was open to every soldier, so "מלא בהוגנות" offered an officer for
+the kitchen and a conscript for קצין תורן.
+
+**Decision.**
+
+- **`complex_duty_types.allowed_statuses`**, a list of the מעמד values a
+  soldier's card already carries: קצין/ה, נגד/ת, סדיר, מילואים, נחפף/ת, אע״צ,
+  הצ״ח. Empty is everyone, so nothing changes for a saved duty. No second
+  notion of rank is kept: `values.status_of` reads `service_type` and
+  `rank_group` exactly as the card does.
+- **A seat against it is refused**, by hand, from a suggestion or for an
+  organic team alike. A shift only warns (D3), but this rule is the מכלול
+  commander's own, and they change it in the same screen.
+- **The fair fill never proposes against it**, and within a day fills the
+  duty open to the fewest soldiers first, so a duty anyone may stand does not
+  use up the one officer another needs. A seat nobody may stand is reported.
+- **Recording a duty already stood checks nothing**: it is a fact.
+- **Narrowing a duty leaves the rows already seated.**
+
+**What this gives up.** A soldier has one מעמד, so a reservist who is an
+officer counts as מילואים. A duty for officers that such people also stand
+has to be opened to all of מילואים.
