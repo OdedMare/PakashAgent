@@ -12,7 +12,11 @@ const POLL_MS = 30_000;
  *  (מפקד המשמרת, D43). Shown until they mark it read; a live `commander`
  *  signal re-reads it at once, and a slow poll is the backstop. Renders nothing for
  *  a משמרת outside any מכלול, or when there is nothing new. */
-export function CommanderNotices({ onSeen }: { onSeen?: () => void }) {
+export function CommanderNotices({ onSeen, place = "במשמרת שלך" }: {
+  onSeen?: () => void;
+  /** Where the changes were made, as its commander calls it. */
+  place?: string;
+}) {
   const [notices, setNotices] = useState<CommanderNotice[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -57,8 +61,8 @@ export function CommanderNotices({ onSeen }: { onSeen?: () => void }) {
       <div>
         <strong>
           {names.length > 1
-            ? `מפקדי המכלולים ${names.join(", ")} ביצעו שינויים במשמרת שלך`
-            : `מפקד המכלול ${names[0] ?? ""} ביצע/ה שינויים במשמרת שלך`}
+            ? `מפקדי המכלולים ${names.join(", ")} ביצעו שינויים ${place}`
+            : `מפקד המכלול ${names[0] ?? ""} ביצע/ה שינויים ${place}`}
         </strong>
         <ul>
           {notices.slice(0, 6).map((notice) => (

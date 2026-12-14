@@ -109,11 +109,12 @@ same call. Add a new guarded migration after its own `COMMIT`.
 
 | Table | Holds |
 |---|---|
-| `teams` | One workspace: name, the boss's password hash, the member share token — plus the operator's controls (D28): `active` (FALSE = suspended) and `notes` |
+| `teams` | One workspace: name, the boss's password hash, the member share token — plus the operator's controls (D28): `active` (FALSE = suspended) and `notes`. `pool_of` marks a מכלול's own schedule (D57), left out of every picker and deleted with its מכלול |
 | `complexes` | A מכלול (D43): name, the commander's password hash, `active`, `notes`. Deleting a מכלול leaves its teams standing |
-| `complex_teams` | Which teams a מכלול holds (D56): one row per (מכלול, team) with `access` — `edit` (every power, D43) or `view` (the combined board only). A team may be in several. Replaced `teams.complex_id`, moved once and dropped |
+| `complex_teams` | Which teams a מכלול holds (D56): one row per (מכלול, team) with `access` — `edit` (every power, D43), `view` (the combined board only) or `organic` (D57: its soldiers stand the מכלול's own schedule; one such link per team). A team may be in several. Replaced `teams.complex_id`, moved once and dropped |
+| `complex_people` | Who each name on a מכלול's own schedule is (D57): the soldier's organic team and the name it knows them by. Availability and duties reach the schedule through it, read live |
 | `complex_duty_types` | A מכלול's duties (מטבח, שמירה…): seats per day, the weekdays it runs, and `weight` — how many shifts a duty day counts as in fairness and statistics |
-| `complex_duties` | One soldier (`team_id` + roster name) on one duty for one whole day, owned by the מכלול. Projected into the team's `availability()` as a `duty` with no hours, which blocks midnight to midnight; the team's own constraint delete refuses it |
+| `complex_duties` | One soldier (`team_id` + roster name) on one duty for one whole day, owned by the מכלול. Projected into the team's `availability()` as a `duty` with no hours, which blocks midnight to midnight; the team's own constraint delete refuses it. `status` is `pending` until an organic soldier's commander rules (D57): pending holds the seat and blocks nothing |
 | `commander_notices` | What a מכלול commander changed inside a team, for that team's own commander: the action in words, a count of folded repeats, `seen_at` |
 | `team_profiles` | One structured workplace profile per team, with a `revision` bumped on every save: a save naming an older one is refused (409) instead of silently undoing another manager's edit |
 | `change_plans` | One immutable mutation, its source, owner, lifecycle status and eventual receipt. Reviewed plans remain pending until approval; already-confirmed UI actions are created and applied in one transaction. `change_log.plan_id` groups the detailed audit rows each produced |
@@ -124,7 +125,7 @@ same call. Add a new guarded migration after its own `COMMIT`.
 | `duties` | Blocking operational intervals. Several may exist per person and date; an end not later than the start crosses midnight. Reads are projected into the availability shape so the solver, audit and picker share one overlap calculation |
 | `change_log` | **Append-only**: what changed, both reasons, when, and `actor` — who was acting, read from `common/actor.py` (set per request from the signed cookies, and per job from the request that queued it) |
 | `employee_identities` | A claimed roster name plus its scrypt passcode hash — one claim per name per team ([D14](../../../docs/DECISIONS.md)). Also holds `acknowledged_at`, the mark behind "what changed for me" ([D16](../../../docs/DECISIONS.md#d16--an-employee-is-told-what-changed-and-acknowledging-is-what-marks-it-read)) |
-| `constraint_requests` | An employee's submission awaiting the manager. **Not** `availability`: pending rows are invisible to `bl/audit/`, and approval is what promotes one |
+| `constraint_requests` | An employee's submission awaiting the manager: `kind` is leave or a task (`duty`, with hours), and an approved task becomes `duties` rows (D57). **Not** `availability`: pending rows are invisible to `bl/audit/`, and approval is what promotes one |
 | `compiled_sources` | What code made of a standing sentence (D32), keyed on its words, the roster and the compiler. A derivative of the sentence, never a replacement; `unresolved` rows are kept negatives |
 | `source_anchors` | The day each standing sentence was first seen, which relative time ("3 ימים") counts from |
 | `swap_requests` | An employee's proposed swap, the colleague's answer, and the manager's ruling |
@@ -148,7 +149,7 @@ the setup form owns its shape.
   holding another's row id must still get a 404. The team is a required
   argument, not an optional filter.
 - **`admin.py` is the one module whose reads cross teams**, for the operator
-  console (D28) — and `complexes.py` and `complex_duties.py`, whose commander reads cross only the
+  console (D28) — and `complexes.py`, `complex_pool.py` and `complex_duties.py`, whose commander reads cross only the
   teams of one מכלול, always filtered on `complex_teams` (and on `access =
   'edit'` wherever the commander acts rather than reads, D56). Keep every cross-team query there, name the `teams` columns
   explicitly, and never return a hash.

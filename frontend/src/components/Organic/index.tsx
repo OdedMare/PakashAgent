@@ -119,7 +119,7 @@ export function Organic({
       ) : null}
       <ErrorToast message={error ?? state.error ?? soldiers.error}
         onClose={() => { setError(null); state.clearError(); soldiers.clearError(); }} />
-      <CommanderNotices onSeen={soldiers.reload} />
+      <CommanderNotices onSeen={soldiers.reload} place="בצוות שלך" />
 
       <main id="main-content" className="management-workspace is-page">
         <section className="manager-analytics" aria-labelledby="organic-title">

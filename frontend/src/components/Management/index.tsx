@@ -298,7 +298,7 @@ export function Management({
           actionLabel: "ללוח",
           onAction: showBoard,
         },
-      ]
+      ].filter((item) => item.id !== "share" || !workspace.organic_teams)
     : [];
   useGuideSurface("manager", {
     checklist,

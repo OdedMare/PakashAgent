@@ -64,7 +64,7 @@ export function DutyRequests({
                 <ul>
                   {row.conflicts.map((conflict) => (
                     <li key={`${conflict.date}-${conflict.shift_name}`}>
-                      משובץ/ת ב{conflictLine(conflict)}
+                      כבר משובץ/ת: {conflictLine({ ...conflict, employee: "" })}
                     </li>
                   ))}
                 </ul>

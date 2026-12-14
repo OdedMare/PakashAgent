@@ -2012,6 +2012,49 @@ other: there is no locking, as there was none between a מכלול and the
 משמרת's own commander (D43). A viewing מכלול sees drafts as well as
 published weeks, as the combined board always has.
 
+## D57 — An organic team keeps its people; the מכלול schedules them *(amends D43, D44, D56)*
+
+**Context.** Units have organic teams (צוותים אורגניים): a commander who
+approves their soldiers' leave and tasks, while the shifts those soldiers
+stand belong to the מכלול, some of them shifts only that team is cleared
+for. Until now a team owned both its people and its board, and a link
+(D56) gave the מכלול all of it or only a look.
+
+**Decision.**
+
+- **A third kind of link, `organic`,** set by the operator beside עריכה and
+  צפייה. The team holds its roster, how each soldier goes home, leave and
+  tasks, all under its own commander. It has no schedule of its own, and the
+  מכלול commander cannot enter it. A team is organic in one מכלול at most.
+- **The מכלול's own schedule is an ordinary team row** (`teams.pool_of`),
+  "סידור <מכלול>", opened when the first organic team joins and hidden from
+  every picker of teams. The board, the solver, the audit and the agent
+  serve it unchanged; only the מכלול commander enters it.
+- **Its roster is never typed.** `bl/complex_roster.py` writes it from the
+  organic teams after every save in any of them, in the same transaction.
+  `complex_people` says who each name is (two teams may each have a דנה).
+  The schedule keeps only what is its own about a person: the shifts they
+  may stand, and special-shift permissions. Each person goes home by their
+  own team's rotation.
+- **Leave and tasks are read live, never copied**, so an approval blocks on
+  the next read. One approved over a draft shift vacates it; a published
+  week is left alone and the audit flags it.
+- **A shift may be limited to teams** (`allowed_teams`, empty is everyone).
+  The solver never places against it. A hand placement is warned, not
+  blocked, like any other ineligible one (D3).
+- **A מכלול duty for an organic soldier waits for their commander**
+  (`complex_duties.status`). While pending it holds its seat, so it is not
+  offered twice, and blocks nothing. A rejection needs a reason, which the
+  מכלול commander reads on the card; the seat is free again.
+- **A soldier may submit a task** beside leave (`constraint_requests.kind =
+  'duty'`, with hours). Approval writes one `duties` row per day. This is
+  open to every team, not only organic ones.
+
+**What this gives up.** Organic soldiers cannot offer swaps, since two teams'
+commanders would each own half of one. A team with placements from today on
+cannot be turned organic until they are cleared. An organic commander has no
+agent and no builder: there is no board of theirs to act on.
+
 ## D58 — A soldier's advanced options, and special shifts that need a permission
 
 **Context.** Units asked to record, per soldier, their הכשרת יסוד, their צוות,

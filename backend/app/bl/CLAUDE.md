@@ -14,6 +14,9 @@ tables which module owns what. `importer/` reads the workplace's own files in an
 | `profile_service/` | Structured workplace profile validation and updates |
 | `workspace_service.py` | Workspace rules: entering a team, roles, the share link |
 | `complex_routing.py` | **Which משמרות a commander's chat sentence is about** (D46): a named משמרת, else a named soldier's, else all. No model |
+| `complex_roster.py` | **Who stands a מכלול's own schedule** (D57): its roster, rewritten from the organic teams on every save in one; which shifts a person may stand survives the rewrite. Never edit that roster elsewhere |
+| `complex_soldiers.py` | An organic commander's read: each soldier's shifts, leave, tasks and home days |
+| `complex_duties/` | The מכלול's duties (D44); `approvals.py` is the organic commander's ruling on one (D57) |
 | `admin_service.py` | **The צוות משמרות זהב console** (D28): operator sign-in, opening, re-capping, suspending and deleting teams |
 | `scheduler/` | Building a span: the grid, translating the manager's words, then the solver |
 | `solver/` | **The OR-Tools CP-SAT constraint solver that assigns every schedule** (D34), and holds the existing board when a change is absorbed (D37). No model |
@@ -31,7 +34,7 @@ tables which module owns what. `importer/` reads the workplace's own files in an
 | `absence/` | **An absence read and planned in code** (D36): dates, one question when needed, the fairest cover per shift; no model, no write |
 | `competence/` | **A competence change read and planned in code**: "תעלה/תוריד כשירות ל…", or a named level; one question when nobody rated them; no model, no write |
 | `simulate/` | **What a change would do.** No model, no repository, persists nothing |
-| `rotation/` | **Whose closure a date is, and who is home on a day cycle.** Pure arithmetic off separate anchors; no model |
+| `rotation/` | **Whose closure a date is, and who is home on a day cycle.** Pure arithmetic off separate anchors; no model. `home.py`: on a מכלול's schedule each soldier turns on their own team's anchors (D57) |
 | `placement/` | **What a placement would cost, and what else the manager could do.** No model |
 | `prompts/` | Prompt text as markdown, `prompts.load(name)`, with `<!-- include: -->` composition |
 | `shared.py` | Small helpers several packages read: text and date coercion, Hebrew weekdays, `role_qualified`/`allowed_roles`, `resume` (a clarification joined to its request) |

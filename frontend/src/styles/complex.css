@@ -993,15 +993,16 @@
 
 /* --- organic teams (D57) --------------------------------------------------- */
 
+/* The soldier's own hue is inline on the card, so a state shows in the
+   border and the strength of the card, never in its colours. */
 .board-card.duty-card.is-waiting {
-  background: transparent;
-  border: 1px dashed var(--warning);
+  border-style: dashed;
+  border-width: 2px;
 }
 
 .board-card.duty-card.is-rejected {
-  color: var(--text-muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  opacity: 0.65;
+  border-style: dashed;
 }
 
 .board-card.duty-card.is-rejected .board-card-name {
@@ -1010,7 +1011,6 @@
 
 .duty-card-status {
   display: block;
-  color: var(--text-soft);
   font-size: 0.7rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -1067,6 +1067,26 @@
   display: grid;
   gap: 1rem;
   max-width: 46rem;
+}
+
+.organic-requests .request-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organic-requests .request-list > li {
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.organic-requests .request-inbox h2 {
+  margin: 0;
+  font-size: 1.02rem;
 }
 
 .organic-waiting {

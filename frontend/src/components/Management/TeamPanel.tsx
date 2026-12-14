@@ -226,11 +226,13 @@ export function TeamPanel({
                   {soldierSummary(person) ? <span className="roster-capability">{soldierSummary(person)}</span> : null}
                   {text(person?.notes) ? <span className="roster-note">{text(person?.notes)}</span> : null}
                 </span>
-                <span className="roster-load" aria-label="עומס בסידור הנוכחי">
+                <span className="roster-load" aria-label={organic ? "אילוצים" : "עומס בסידור הנוכחי"}>
+                  {organic ? null : <>
                   <span title="מספר משמרות">{load?.shifts ?? 0} משמרות</span>
                   <span title="מספר שעות">
                     <Clock3 size={11} /> {formatHours(load?.hours ?? 0)}
                   </span>
+                  </>}
                   {blocked ? (
                     <span className="roster-blocked" title="אילוצים רשומים">
                       <CalendarOff size={12} /> {blocked}

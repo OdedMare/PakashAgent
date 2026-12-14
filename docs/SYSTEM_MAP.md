@@ -66,6 +66,13 @@ PostgreSQL הוא המצב המשותף היחיד (D35):
 - פתיחת צוות, השעיה, איפוס סיסמה, החלפת קישור, שחרור זהות עובד ומחיקה, דרך `bl/admin_service.py` ו-`dal/repository/admin.py`. זה המקום היחיד שקורא נתונים חוצי-צוותים.
 - 💤 `POST /api/workspace` (פתיחת צוות עצמית) חסום, אלא אם `PAKASH_OPEN_SIGNUP` פעיל.
 
+### 1.5 צוותים אורגניים במכלול ⚙️ (D57)
+1. המפעיל מחבר צוות למכלול כ"אורגני" (`ComplexDialog.tsx`). בחיבור הראשון נפתח "סידור <מכלול>", צוות נסתר עם `teams.pool_of`.
+2. מפקד הצוות מנהל כוח אדם, חופשים ומטלות (`components/Organic/`). כל שמירת סגל מעדכנת את סגל הסידור המשותף (`bl/complex_roster.py`) באותה טרנזקציה.
+3. מפקד המכלול נכנס לסידור, מגדיר משמרות ו"צוותים מוסמכים" (`allowed_teams`), ובונה או משבץ כמו בכל לוח.
+4. חופש או מטלה שאושרו נקראים חי דרך `complex_people`: הם חוסמים מיד ומפנים משמרת בטיוטה. שבוע מפורסם לא משתנה, וה-audit מתריע.
+5. תורנות מכלול לחייל אורגני נשמרת כ-`pending` עד `POST /api/complex/duty-requests/{id}/approve` או `/reject` (עם סיבה).
+
 ---
 
 ## 2. הגדרת היחידה (פרופיל) ⚙️
@@ -222,10 +229,10 @@ PostgreSQL הוא המצב המשותף היחיד (D35):
 - `POST /api/employee/acknowledge` מסמן "ראיתי".
 
 ### 7.2 בקשת אילוץ: עובד ← מנהל ⚙️
-1. העובד שולח ב-`ConstraintForm.tsx`: `POST /api/employee/requests`.
+1. העובד שולח ב-`ConstraintForm.tsx`: `POST /api/employee/requests`. הבקשה היא חופש או מטלה עם שעות (`kind`, D57).
 2. הבקשה נשמרת ב-`constraint_requests`, **לא** ב-`availability`, ולכן ה-audit לא רואה אותה.
 3. `events.publish(team, "requests")` מעיר את ה-SSE של המנהל (`GET /api/schedule/requests/events`). האות יוצא ב-`pg_notify` (`dal/notify.py`), ו-listener אחד בכל תהליך מעביר אותו ל-streams המקומיים, כך שמנהל מחובר לכל worker מקבל אותו (D35). בכל מקרה יש polling כל 15 שניות כגיבוי.
-4. המנהל ב-`RequestInbox.tsx` מאשר (`POST /api/schedule/requests/{id}/approve`), ואז נוצרת שורת `availability` עם `source=employee_reported`. דחייה: `/reject`.
+4. המנהל ב-`RequestInbox.tsx` מאשר (`POST /api/schedule/requests/{id}/approve`), ואז נוצרת שורת `availability` עם `source=employee_reported`, ולמטלה שורת `duties` לכל יום. דחייה: `/reject`.
 5. העובד יכול למשוך את הבקשה: `/requests/{id}/withdraw`.
 
 ### 7.3 החלפת משמרות: עובד ← עמית ← מנהל ⚙️

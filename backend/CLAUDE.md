@@ -60,6 +60,12 @@ python -m benchmarks.solver_bench --save before.json   # solver quality and time
   that team). `bl/complex_routing.py` reads which משמרות a sentence in the
   commander's chat is about — named, a named soldier's, else all (D46).
   `dal/repository/complexes.py` holds its SQL.
+- `bl/complex_roster.py` — a מכלול's own schedule (D57): the roster of a
+  hidden team (`teams.pool_of`) written from its **organic** teams after
+  every save in one. An organic team keeps people, leave and tasks under its
+  own commander, and the מכלול commander cannot enter it.
+  `complex_soldiers.py` is that commander's read of where each soldier is;
+  `complex_board.py` the combined board.
 - `bl/complex_duties/` — the מכלול's duties (תורנויות): types the commander
   defines, and one soldier on one duty for a whole day. A write is checked
   (the soldier is on the team's roster and serving, the type is on and runs
@@ -70,7 +76,8 @@ python -m benchmarks.solver_bench --save before.json   # solver quality and time
   (`collisions.py`); "מלא בהוגנות" (`fill.py`, pure) proposes — keeping
   each soldier six days from their other duties while anyone else is free
   (D46) — and the commander approves; `balance.py` reports the spread (D44).
-  `dal/repository/complex_duties.py` holds its SQL.
+  `dal/repository/complex_duties.py` holds its SQL. A duty for an organic
+  soldier is `pending` until their own commander rules (`approvals.py`, D57).
 - `api/dependencies.py` — the route guards (`visitor`, `boss`, `own_manager`,
   `employee`, `admin`, `commander`). `visitor` also refuses a suspended or
   deleted team, and a commander's cookie for a team no longer in their מכלול.
