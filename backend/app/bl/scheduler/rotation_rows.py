@@ -51,6 +51,9 @@ def rotation_availability(
     profile: dict, start: datetime.date, end: datetime.date, keys: set,
 ) -> List[dict]:
     """Expand Rotation A once; Rotation B is its exact slot complement."""
+    if (profile or {}).get("home_units"):
+        return [row for home in rotation_cycle.by_home(profile)
+                for row in rotation_availability(home, start, end, keys)]
     workplace = (profile or {}).get("workplace") or {}
     rules = [
         rule for rule in workplace.get("rotation_a_unavailability") or []
@@ -155,6 +158,7 @@ def closure_availability(
 
 
 def _blocked_reason(profile: dict, person: dict, slot: dict, source: str) -> str:
+    profile = rotation_cycle.home_profile(profile, person)
     pattern = rotation_cycle.exit_pattern(profile, person)
     group = bounded(person.get("rotation_group"))
     if rotation_cycle.is_day_cycle(pattern):

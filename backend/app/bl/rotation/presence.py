@@ -4,6 +4,7 @@ import datetime
 
 from app.bl.rotation import day_cycles, personal
 from app.bl.rotation.closures import closure_days, handover_shifts, holds, shift_interval
+from app.bl.rotation.home import home_profile
 from app.bl.rotation.vocabulary import (
     CLOSURE_LEAD_DAYS, cycle_of_group, exit_pattern, groups_for, minutes, parse_date, text,
 )
@@ -45,6 +46,7 @@ def presence_status(profile, person, slot):
     Dated rules replace recurring rules. Absence always wins over presence;
     adjacent presence windows cover a continuous stay across midnight.
     """
+    profile = home_profile(profile, person)
     day = parse_date(slot["slot_date"])
     if day is None:
         return None
@@ -78,6 +80,7 @@ def presence_status(profile, person, slot):
 
 def closure_status(profile, person, slot):
     """Each cycle owns its own windows, even when no owner is rostered."""
+    profile = home_profile(profile, person)
     pattern = exit_pattern(profile, person)
     if day_cycles.is_day_cycle(pattern):
         return day_cycles.status(profile, person, slot)

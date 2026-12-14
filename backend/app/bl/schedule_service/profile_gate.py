@@ -1,5 +1,6 @@
 """Whether a profile can carry a grid, and what to say when it cannot."""
 
+from app.bl.complex_roster import refuse_own_schedule
 from app.bl.schedule_service.rows import has_shifts
 from app.common.errors import AgentError, ProfileIncompleteError
 
@@ -31,6 +32,7 @@ class ProfileGate:
         self._tools = tools
 
     def buildable_profile(self, team_id: str) -> dict:
+        refuse_own_schedule(self._repository, team_id)
         profile = self._repository.team_profile(team_id)
         if not profile:
             raise AgentError(

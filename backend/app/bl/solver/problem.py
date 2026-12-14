@@ -20,6 +20,7 @@ from app.bl.rotation.presence import closure_status, presence_status
 from app.bl.schedule_requests import covers, read_requests
 from app.bl.scheduler.availability import effective_availability
 from app.bl.scheduler.slots import build_slots
+from app.bl.soldier_standing import barred
 from app.common.errors import AgentError
 
 # What a hard availability row says about why it blocks, by its
@@ -182,14 +183,15 @@ class Problem:
 
     def refusal(self, name: str, index: int) -> str:
         """Why this person may never stand on this slot, or "" when they may:
-        `ineligible`; a hard availability, named by where it came from
+        `ineligible`, or which advanced option of theirs says so
+        (`soldier_standing.barred`); a hard availability, named by where it came from
         (`away` for the rotation or a closure, `duty`, `retired`, else
         `unavailable`); `away` for presence the profile implies; or `avoid`,
         a hard request. The same tests legality runs, named, so an empty
         seat can say who it could not take."""
         slot = self.slots[index]
         if not self._eligible(name, slot["shift_name"]):
-            return "ineligible"
+            return barred(self.people[name], self.shifts.get(slot["shift_name"])) or "ineligible"
         candidate = self.candidate(name, index)
         blocking = next((item for item in self.hard if constraint_conflicts(candidate, item)), None)
         if blocking is not None:

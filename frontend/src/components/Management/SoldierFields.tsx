@@ -3,10 +3,11 @@
 /** A soldier's competence, and the days a week a reservist — or a standard
  *  officer or NCO — comes.
  *
- *  Competence is optional for everyone and lives under "פרמטרים מתקדמים":
+ *  Competence is optional for everyone and lives under "אפשרויות מתקדמות"
+ *  (`SoldierAdvanced`, every soldier's one closed drawer):
  *  the solver balances each shift by it so the weaker soldiers are not
  *  staffed together. Choosing "מילואים" opens a reservist's questions —
- *  call-up type and competence — in place of that drawer, and two optional
+ *  call-up type and competence — above that drawer, and two optional
  *  ones: a minimum of days a week the solver tries to reach, and whether
  *  the days must run in one block. A reservist can come any day except the
  *  fixed blocked weekdays ticked under them ("לא יכול/ה להגיע ברביעי" —
@@ -21,6 +22,8 @@
  *  `service_type`. */
 
 import { WEEKDAY_NAMES, blockedDaysOf } from "@/lib/blockedDays";
+
+import { SoldierAdvanced, type AdvancedField } from "./SoldierAdvanced";
 
 export const COMPETENCE_LABELS: Record<string, string> = {
   weak: "חלש/ה",
@@ -158,8 +161,22 @@ export function shiftCount(value: string, least = 0): number | null {
 export function SoldierFields({
   minShifts,
   maxShifts,
+  person,
+  specialShifts,
+  onStatus,
+  onAdvanced,
   ...props
-}: StatusFieldsProps & { minShifts: number | null; maxShifts: number | null }) {
+}: StatusFieldsProps & {
+  minShifts: number | null;
+  maxShifts: number | null;
+  /** The row the advanced options are read from. */
+  person: Record<string, unknown>;
+  specialShifts: string[];
+  onStatus: (status: string) => void;
+  onAdvanced: (field: AdvancedField, value: string | boolean | string[]) => void;
+}) {
+  const status = props.serviceType;
+  const competenceAbove = comesDaysAWeek(status) || status === "civilian" || status === "hatzach";
   return (
     <>
       <SoldierStatusFields {...props} />
@@ -181,7 +198,22 @@ export function SoldierFields({
           <small>לא חובה. שבוע ראשון–שבת. המקסימום נאכף בשיבוץ; המינימום הוא יעד שהסידור ישבץ אלא אם אין משמרות פנויות. ריק = לפי המעמד, כפי שהוגדר בגבולות העומס של היחידה.</small>
         </fieldset>
       )}
+      <SoldierAdvanced person={person} status={status} specialShifts={specialShifts} onStatus={onStatus} onChange={onAdvanced}>
+        {competenceAbove ? null : <CompetenceField value={props.competence} onChange={(value) => props.onChange("competence", value)} />}
+      </SoldierAdvanced>
     </>
+  );
+}
+
+function CompetenceField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="soldier-field" title="הסידור מאזן את המשמרות כך שחיילים חלשים יחסית לא ישובצו יחד">
+      <span>רמה מקצועית</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">לא מוגדרת</option>
+        {Object.entries(COMPETENCE_LABELS).map(([level, label]) => <option key={level} value={level}>{label}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -198,15 +230,7 @@ function SoldierStatusFields({
   onBlockedDays,
   onChange,
 }: StatusFieldsProps) {
-  const competenceField = (
-    <label className="soldier-field">
-      <span>רמה מקצועית</span>
-      <select value={competence} onChange={(event) => onChange("competence", event.target.value)}>
-        <option value="">לא מוגדרת</option>
-        {Object.entries(COMPETENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
-    </label>
-  );
+  const competenceField = <CompetenceField value={competence} onChange={(value) => onChange("competence", value)} />;
 
   if (comesDaysAWeek(serviceType)) {
     const reserve = serviceType === "reserve";
@@ -283,13 +307,8 @@ function SoldierStatusFields({
     );
   }
 
-  return (
-    <details className="soldier-advanced" open={Boolean(competence) || undefined}>
-      <summary>פרמטרים מתקדמים</summary>
-      <div className="soldier-grid">{competenceField}</div>
-      <small>לא חובה. הסידור יאזן את המשמרות כך שחיילים חלשים יחסית לא ישובצו יחד.</small>
-    </details>
-  );
+  // Everyone else's רמה מקצועית is in the advanced drawer.
+  return null;
 }
 
 /** "רמה מקצועית: גבוה/ה · מילואים 3 ימים, צו" — the roster card's short line. */
@@ -298,6 +317,8 @@ export function soldierSummary(person: Record<string, unknown> | undefined): str
   const parts: string[] = [];
   const competence = typeof person.competence === "string" ? person.competence : "";
   if (COMPETENCE_LABELS[competence]) parts.push(`רמה מקצועית: ${COMPETENCE_LABELS[competence]}`);
+  if (person.service_type !== "overlap" && person.shift_qualification === "not_relevant") parts.push("לא רלוונטי/ת למשמרת");
+  if (person.works_nights === false) parts.push("בלי לילות");
   const status = statusOf(person.service_type, person.rank_group);
   if (comesDaysAWeek(status)) {
     const days = daysCapOf(status, person.reserve_days_per_week);

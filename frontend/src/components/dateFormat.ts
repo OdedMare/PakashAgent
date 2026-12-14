@@ -26,7 +26,10 @@ export function requestPeriodLabel(row: ConstraintRequestRow) {
   const end = row.end_date || row.constraint_date;
   const period = displayDate(row.constraint_date) +
     (end === row.constraint_date ? "" : ` עד ${displayDate(end)}`);
-  const parts = [period, row.shift_name || "כל היום"];
+  const hours = row.kind === "duty" && row.start_time && row.end_time
+    ? `${row.start_time}–${row.end_time}`
+    : "";
+  const parts = [period, hours || row.shift_name || "כל היום"];
   if (row.before_shift) parts.push(`${adjacentDateLabel(row.constraint_date, -1)}: ${row.before_shift}`);
   if (row.after_shift) parts.push(`${adjacentDateLabel(end, 1)}: ${row.after_shift}`);
   return parts.join(" · ");

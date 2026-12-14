@@ -73,6 +73,9 @@ class ScheduleService:
     def current(self, *args, **kwargs):
         return self._reader.current(*args, **kwargs)
 
+    def member_team(self, *args, **kwargs):
+        return self._reader.member_team(*args, **kwargs)
+
     def get(self, *args, **kwargs):
         return self._reader.get(*args, **kwargs)
 

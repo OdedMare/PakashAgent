@@ -62,6 +62,10 @@ class ConstraintSubmission(BaseModel):
     shift_name: str = Field(default="", max_length=120)
     available: bool = False
     reason: str = Field(default="", max_length=1000)
+    # `duty` is a מטלה with hours; its approval writes a blocking duty (D57).
+    kind: Literal["availability", "duty"] = "availability"
+    start_time: str = Field(default="", max_length=5)
+    end_time: str = Field(default="", max_length=5)
 
 
 class RequestDecision(BaseModel):

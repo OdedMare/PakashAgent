@@ -318,6 +318,14 @@ re-ask answered questions or invent a person's return-to-work date.
   (ימי מילואים). When the manager makes someone a reservist, ask in one
   question for whichever of the three they did not give; leave it unset if
   they say they don't know.
+  Optional "אפשרויות מתקדמות" of any soldier: `basic_training` (הכשרת יסוד) and
+  `squad` (צוות), free text that steers nothing; `shift_qualification` —
+  `qualified_overlap` (מוסמך/ת ונחפף/ת), `qualified` (מוסמך/ת בלבד) or
+  `not_relevant` (לא רלוונטי/ת למשמרת: never placed on any shift); a נחפף/ת
+  still learning is `service_type: overlap` and takes none of them.
+  `works_nights: false` closes every night shift (not an on-call) to them.
+  `special_shifts` lists the special shifts they are cleared for: a shift with
+  `requires_permission: true` is open only to soldiers who list it.
   Two optional fields serve a reservist whose days change week to week:
   `reserve_min_days` (1–7, at most `reserve_days_per_week`; the solver tries
   to give at least that many days, a soft floor) and `reserve_consecutive`

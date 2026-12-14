@@ -34,7 +34,9 @@ type Panel =
  *  A seat is set here, by hand, from every משמרת's soldiers; the day is then
  *  blocked in that soldier's own משמרת and its commander is told. A duty
  *  already stood is recorded from "רישום תורנות שכבר נעשתה" -- it counts in
- *  fairness and statistics and blocks nothing. */
+ *  fairness and statistics and blocks nothing. An organic soldier's duty
+ *  waits for their own commander (D57): it holds its seat meanwhile, and a
+ *  refusal stays on the card with its reason until it is cleared. */
 export function DutiesView({
   days, today, units, dark,
 }: {
@@ -206,7 +208,8 @@ export function DutiesView({
                       busy={duties.busy}
                       onAdd={() => setPanel({ kind: "assign", typeId: type.id, date })}
                       onCancel={(duty) => {
-                        if (window.confirm(`לבטל את התורנות של ${duty.employee} ב־${displayDate(duty.duty_date)}?`)) {
+                        if (duty.status === "rejected") void duties.cancel(duty.id);
+                        else if (window.confirm(`לבטל את התורנות של ${duty.employee} ב־${displayDate(duty.duty_date)}?`)) {
                           void duties.cancel(duty.id);
                         }
                       }} />
@@ -230,9 +233,15 @@ interface DutyFilter {
 
 const NO_FILTER: DutyFilter = { type: "", team: "", soldier: "", openOnly: false };
 
+/** A row that takes one of the day's seats. A record never does, and a duty
+ *  the soldier's own commander refused no longer does (D57). */
+function seatsOne(row: ComplexDuty): boolean {
+  return row.blocks && row.status !== "rejected";
+}
+
 function openSeats(type: DutyType, date: string, rows: ComplexDuty[], picks: DutyProposal[]): number {
   if (!type.active || !runsOn(type, date)) return 0;
-  return Math.max(0, type.seats - rows.filter((row) => row.blocks).length - picks.length);
+  return Math.max(0, type.seats - rows.filter(seatsOne).length - picks.length);
 }
 
 /** The tiles' numbers over the duty types and days on screen. */
@@ -249,9 +258,9 @@ function dutyFigures(
   for (const type of types) {
     for (const date of days) {
       const rows = on(type, date);
-      rows.forEach((row) => { soldiers.add(`${row.team_id}:${row.employee}`); teams.add(row.team_id); });
+      rows.filter((row) => row.status !== "rejected").forEach((row) => { soldiers.add(`${row.team_id}:${row.employee}`); teams.add(row.team_id); });
       if (!type.active || !runsOn(type, date)) continue;
-      const seated = rows.filter((row) => row.blocks).length;
+      const seated = rows.filter(seatsOne).length;
       seats += type.seats;
       filled += Math.min(seated, type.seats);
       open += openSeats(type, date, rows, proposed(type, date));
@@ -311,6 +320,18 @@ function DutyFilters({
   );
 }
 
+function cardTone(row: ComplexDuty): string {
+  if (row.status === "rejected") return " is-rejected";
+  if (row.status === "pending") return " is-waiting";
+  return row.blocks ? " is-published" : " is-record";
+}
+
+function statusNote(row: ComplexDuty): string {
+  if (row.status === "pending") return "ממתין לאישור מפקד הצוות";
+  if (row.status === "rejected") return `נדחה${row.decided_reason ? `: ${row.decided_reason}` : ""}`;
+  return "";
+}
+
 function DutyCell({
   type, date, today, rows, picks, visible, dark, hueOf, busy, onAdd, onCancel, onDrop,
 }: {
@@ -341,15 +362,16 @@ function DutyCell({
     <div role="cell" className={[...base, open ? "is-short" : ""].filter(Boolean).join(" ")}>
       {rows.filter(visible).map((row) => (
         <div key={row.id}
-          className={`board-card cmd-card duty-card${row.blocks ? " is-published" : " is-record"}`}
+          className={`board-card cmd-card duty-card${cardTone(row)}`}
           style={colorStyle(hueOf(`${row.team_id}:${row.employee}`), dark)}
-          title={[row.team_name, row.note, row.blocks ? "" : "רישום בלבד: נספר, לא חוסם"].filter(Boolean).join(" · ")}>
+          title={[row.team_name, row.note, row.blocks ? "" : "רישום בלבד: נספר, לא חוסם", statusNote(row)].filter(Boolean).join(" · ")}>
           <div className="board-card-main">
             <span className="board-card-name">{row.employee}</span>
             <span className="board-card-role">{row.team_name}{row.blocks ? "" : " · רישום"}</span>
+            {statusNote(row) ? <span className="duty-card-status">{statusNote(row)}</span> : null}
           </div>
           <button type="button" className="duty-card-remove" disabled={busy}
-            onClick={() => onCancel(row)} aria-label={`ביטול התורנות של ${row.employee}`}>
+            onClick={() => onCancel(row)} aria-label={row.status === "rejected" ? `הסרת התורנות שנדחתה של ${row.employee}` : `ביטול התורנות של ${row.employee}`}>
             <X size={13} />
           </button>
         </div>

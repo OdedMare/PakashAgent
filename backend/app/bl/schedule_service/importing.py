@@ -13,6 +13,7 @@ import datetime
 from typing import Dict, List, Optional
 
 from app.bl.change_plans.confirmed import apply_confirmed_change
+from app.bl.complex_roster import refuse_own_schedule
 from app.bl.importer import infer, read_grids
 from app.bl.importer.interpretation import MAX_IMPORT_DAYS as _MAX_DAYS
 from app.bl.scheduler.slots import build_slots
@@ -139,6 +140,7 @@ class ImportCommitter:
         return self._context.fresh_view(schedule["id"], team_id)
 
     def _open(self, team_id, rows, dates, profile, reason) -> dict:
+        refuse_own_schedule(self._repository, team_id)
         _require_span(dates)
         clash = [row for row in self._repository.list_schedules(team_id)
                  if iso(row["starts_on"]) <= dates[-1] and dates[0] <= iso(row["ends_on"])]

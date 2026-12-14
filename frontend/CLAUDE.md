@@ -222,6 +222,13 @@ rows stay in the form and save with the rest, and a soldier added while one
 status is shown takes that status. The grouping and filter are a habit,
 remembered per browser; nothing is written to the server.
 
+**A soldier's rarer facts sit in one closed drawer**, "אפשרויות מתקדמות"
+(`Management/SoldierAdvanced.tsx`, D58), in setup and in the roster's form:
+רמה מקצועית, הכשרת יסוד, צוות, הסמכה למשמרת, night shifts yes/no, and which
+special shifts they are cleared for (offered once a shift is marked "משמרת
+מיוחדת"). Closed, its line says what is set. Put a new optional soldier field
+there rather than on the card.
+
 **A soldier card is coloured by their dated qualifications (כשירות).** Only
 a person with a dated row ("פעילות אחרונה") is coloured — green while every
 qualification holds, orange in its last seven days, red once one has lapsed —

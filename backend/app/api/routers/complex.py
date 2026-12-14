@@ -135,6 +135,11 @@ class ComplexRoutes:
             """What the commander changed in this workplace, unseen."""
             return service.notices(session["team_id"])
 
+        @router.get("/soldiers")
+        def soldiers(start: str, end: str, session: dict = Depends(own_manager)) -> dict:
+            """An organic team's soldiers on the מכלול's schedule (D57)."""
+            return service.soldiers(session["team_id"], start, end)
+
         @router.post("/notices/seen")
         def seen(session: dict = Depends(own_manager)) -> dict:
             service.mark_seen(session["team_id"])

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { rosterDayCycles } from "@/lib/dayCycles";
 import type { CardPerson, ManagementOverview } from "@/types";
 
 import { cardStatus, fillsASeat, rotationLabel } from "./person";
@@ -36,6 +37,7 @@ export function useRosterMaps(overview: ManagementOverview | undefined) {
   // person, and a card that had to look up four maps to describe somebody
   // would drift the moment one of them was passed and another forgotten.
   const people = useMemo(() => {
+    const cycles = rosterDayCycles(overview?.profile);
     const map: Record<string, CardPerson> = {};
     for (const row of overview?.employees ?? []) {
       const name = typeof row.name === "string" ? row.name.trim() : "";
@@ -43,7 +45,7 @@ export function useRosterMaps(overview: ManagementOverview | undefined) {
       map[name] = {
         role: typeof row.role === "string" ? row.role.trim() : "",
         note: typeof row.notes === "string" ? row.notes.trim() : "",
-        rotation: rotationLabel(row.exit_pattern, row.rotation_group, overview?.profile?.workplace?.day_cycles),
+        rotation: rotationLabel(row.exit_pattern, row.rotation_group, cycles),
         is_shift_manager: Boolean(row.is_shift_manager),
         is_overlap: row.service_type === "overlap",
         status: cardStatus(row.service_type),
@@ -51,6 +53,6 @@ export function useRosterMaps(overview: ManagementOverview | undefined) {
       };
     }
     return map;
-  }, [overview?.employees, overview?.profile?.workplace?.day_cycles]);
+  }, [overview?.employees, overview?.profile]);
   return { roster, roles, roleOptions, people };
 }

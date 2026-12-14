@@ -4,8 +4,9 @@ A team stays the tenant. These queries read across the teams of one מכלול,
 and only those: every read that returns a team's data is filtered on
 `complex_teams`, so a commander can never be handed a workplace that is
 not linked to them. A team may be linked to several מכלולים (D56), each
-link with its `access`: `edit` (every power, D43) or `view` (the board
-only). The operator's reads (every מכלול, every team) are here
+link with its `access`: `edit` (every power, D43), `view` (the board
+only) or `organic` (its soldiers stand the מכלול's own schedule while its
+commander keeps their leave and duties, D57; `complex_pool.py`). The operator's reads (every מכלול, every team) are here
 too, kept apart by name (`admin_*`).
 
 The commander's password is hashed exactly as a team's (`teams.py`).
@@ -13,7 +14,7 @@ The commander's password is hashed exactly as a team's (`teams.py`).
 
 from typing import Any, Dict, List, Optional
 
-from app.common.errors import AuthError, NotFoundError
+from app.common.errors import AuthError, ConflictError, NotFoundError
 from app.dal.database import connect
 from app.dal.repository.base import RepositoryBase, new_id
 from app.dal.repository.teams import hash_password, verify_password
@@ -24,10 +25,7 @@ _COMPLEX_COLUMNS = "c.id, c.name, c.notes, c.active, c.created_at"
 # caller's keys, so a patch cannot name a column into the SQL.
 _EDITABLE = ("name", "notes", "active")
 
-# Repeats of the same action within this window fold into one notice.
-_FOLD_MINUTES = 10
-
-EDIT, VIEW = "edit", "view"
+EDIT, VIEW, ORGANIC = "edit", "view", "organic"
 
 
 class ComplexRepository(RepositoryBase):
@@ -59,6 +57,7 @@ class ComplexRepository(RepositoryBase):
         teams = self._all("""
             SELECT t.id, t.name, t.active, ct.access, ct.complex_id
             FROM complex_teams ct JOIN teams t ON t.id = ct.team_id
+            WHERE t.pool_of IS NULL
             ORDER BY t.name
         """)
         by_complex = {}  # type: Dict[str, List[dict]]
@@ -93,18 +92,23 @@ class ComplexRepository(RepositoryBase):
     def set_complex_teams(
         self, complex_id: str, team_ids: List[str],
         view_ids: Optional[List[str]] = None,
+        organic_ids: Optional[List[str]] = None,
     ) -> None:
         """Make exactly `team_ids` the teams of this מכלול (D56).
 
         A team may be in several מכלולים. Those in `view_ids` are linked for
-        viewing only, the rest for editing; with `view_ids` None a team
-        already linked keeps its access and a new one edits. A team
+        viewing only, those in `organic_ids` lend their soldiers to the
+        מכלול's schedule (D57), the rest for editing. A list left None
+        changes nobody into or out of that access, so a team already linked
+        keeps it and a new one edits. The מכלול's own schedule is linked by
+        `create_complex_pool` and is never unlinked here. A team
         unlinked, or turned to viewing, loses this מכלול's duties from
         today on: they would block days nobody can cancel any more (D44).
         Past ones stay, as history and in the statistics.
         """
         wanted = sorted(set(team_ids))
         views = None if view_ids is None else set(view_ids) & set(wanted)
+        organic = None if organic_ids is None else set(organic_ids) & set(wanted)
         with connect(self._store) as connection:
             exists = connection.execute(
                 "SELECT id FROM complexes WHERE id=%s FOR UPDATE", (complex_id,)
@@ -113,35 +117,38 @@ class ComplexRepository(RepositoryBase):
                 raise NotFoundError("המכלול לא נמצא")
             if wanted:
                 found = connection.execute(
-                    "SELECT id FROM teams WHERE id = ANY(%s)", (wanted,),
+                    "SELECT id FROM teams WHERE id = ANY(%s) AND pool_of IS NULL",
+                    (wanted,),
                 ).fetchall()
                 if len(found) != len(wanted):
                     raise NotFoundError("אחד הצוותים לא נמצא")
-            connection.execute(
-                "DELETE FROM complex_teams "
-                "WHERE complex_id=%s AND NOT (team_id = ANY(%s))",
-                (complex_id, wanted),
-            )
+            held = {row["team_id"]: row["access"] for row in connection.execute(
+                "SELECT team_id, access FROM complex_teams WHERE complex_id=%s",
+                (complex_id,),
+            ).fetchall()}
+            connection.execute("""
+                DELETE FROM complex_teams ct
+                WHERE ct.complex_id=%s AND NOT (ct.team_id = ANY(%s))
+                  AND NOT EXISTS (SELECT 1 FROM teams t
+                                  WHERE t.id = ct.team_id AND t.pool_of IS NOT NULL)
+            """, (complex_id, wanted))
             for team_id in wanted:
-                if views is None:
-                    connection.execute("""
-                        INSERT INTO complex_teams (complex_id, team_id, access)
-                        VALUES (%s,%s,%s) ON CONFLICT DO NOTHING
-                    """, (complex_id, team_id, EDIT))
-                else:
-                    access = VIEW if team_id in views else EDIT
-                    connection.execute("""
-                        INSERT INTO complex_teams (complex_id, team_id, access)
-                        VALUES (%s,%s,%s) ON CONFLICT (complex_id, team_id)
-                        DO UPDATE SET access = EXCLUDED.access
-                    """, (complex_id, team_id, access))
+                access = _access(held.get(team_id), team_id, views, organic)
+                if access == ORGANIC:
+                    _refuse_second_organic(connection, team_id, complex_id)
+                connection.execute("""
+                    INSERT INTO complex_teams (complex_id, team_id, access)
+                    VALUES (%s,%s,%s) ON CONFLICT (complex_id, team_id)
+                    DO UPDATE SET access = EXCLUDED.access
+                """, (complex_id, team_id, access))
             connection.execute("""
                 DELETE FROM complex_duties d
                 WHERE d.complex_id=%s AND d.duty_date >= CURRENT_DATE
                   AND NOT EXISTS (
                       SELECT 1 FROM complex_teams ct
                       WHERE ct.complex_id = d.complex_id
-                        AND ct.team_id = d.team_id AND ct.access = 'edit')
+                        AND ct.team_id = d.team_id
+                        AND ct.access IN ('edit', 'organic'))
             """, (complex_id,))
             connection.commit()
 
@@ -183,12 +190,14 @@ class ComplexRepository(RepositoryBase):
 
     def complex_teams(self, complex_id: str) -> List[dict]:
         """The workplaces of one מכלול, with their shift types, headcount
-        and what this מכלול may do there (`access`, D56)."""
+        and what this מכלול may do there (`access`, D56). Its own schedule
+        comes first, marked `pool` (D57)."""
         rows = self._all("""
-            SELECT t.id, t.name, t.active, ct.access, p.profile
+            SELECT t.id, t.name, t.active, ct.access, p.profile,
+                   (t.pool_of IS NOT NULL) AS pool
             FROM complex_teams ct JOIN teams t ON t.id = ct.team_id
             LEFT JOIN team_profiles p ON p.team_id = t.id
-            WHERE ct.complex_id=%s ORDER BY t.name
+            WHERE ct.complex_id=%s ORDER BY (t.pool_of IS NULL), t.name
         """, (complex_id,))
         return [_team_summary(row) for row in rows]
 
@@ -213,43 +222,33 @@ class ComplexRepository(RepositoryBase):
             WHERE ct.team_id=%s ORDER BY c.name
         """, (team_id,))
 
-    # --- what the commander changed, for the manager ---------------------------
 
-    def record_commander_notice(
-        self, team_id: str, complex_name: str, action: str,
-    ) -> None:
-        with connect(self._store) as connection:
-            folded = connection.execute("""
-                UPDATE commander_notices SET count = count + 1, created_at = NOW()
-                WHERE id = (
-                    SELECT id FROM commander_notices
-                    WHERE team_id=%s AND action=%s AND seen_at IS NULL
-                      AND created_at > NOW() - make_interval(mins => %s)
-                    ORDER BY created_at DESC LIMIT 1
-                ) RETURNING id
-            """, (team_id, action, _FOLD_MINUTES)).fetchone()
-            if folded is None:
-                connection.execute("""
-                    INSERT INTO commander_notices
-                        (id, team_id, complex_name, action)
-                    VALUES (%s,%s,%s,%s)
-                """, (new_id(), team_id, complex_name, action))
-            connection.commit()
+def _access(
+    held: Optional[str], team_id: str,
+    views: Optional[set], organic: Optional[set],
+) -> str:
+    """One link's access after an edit; a list not sent leaves its kind be."""
+    if organic is not None and team_id in organic:
+        return ORGANIC
+    if views is not None and team_id in views:
+        return VIEW
+    if held == ORGANIC and organic is None:
+        return ORGANIC
+    if held == VIEW and views is None:
+        return VIEW
+    return EDIT
 
-    def commander_notices(self, team_id: str, limit: int = 30) -> List[dict]:
-        """Unseen notices, newest first."""
-        return self._all("""
-            SELECT id, complex_name, action, count, created_at
-            FROM commander_notices WHERE team_id=%s AND seen_at IS NULL
-            ORDER BY created_at DESC LIMIT %s
-        """, (team_id, limit))
 
-    def mark_commander_notices_seen(self, team_id: str) -> None:
-        self._execute(
-            "UPDATE commander_notices SET seen_at=NOW() "
-            "WHERE team_id=%s AND seen_at IS NULL",
-            (team_id,),
-        )
+def _refuse_second_organic(connection, team_id: str, complex_id: str) -> None:
+    taken = connection.execute("""
+        SELECT t.name AS team, c.name AS complex FROM complex_teams ct
+        JOIN teams t ON t.id = ct.team_id
+        JOIN complexes c ON c.id = ct.complex_id
+        WHERE ct.team_id=%s AND ct.access='organic' AND ct.complex_id<>%s
+    """, (team_id, complex_id)).fetchone()
+    if taken is not None:
+        raise ConflictError("%s כבר צוות אורגני במכלול %s" % (
+            taken["team"], taken["complex"]))
 
 
 def _team_summary(row: dict) -> dict:
@@ -268,6 +267,7 @@ def _team_summary(row: dict) -> dict:
         "name": row["name"],
         "active": bool(row["active"]),
         "access": row.get("access") or EDIT,
+        "pool": bool(row.get("pool")),
         "has_profile": bool(row.get("profile")),
         "shifts": shifts,
         "employees": len([item for item in employees if item]),

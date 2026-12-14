@@ -14,13 +14,21 @@ import type { AdminComplex, AdminTeam, ComplexAccess } from "@/types";
 
 import { generatePassword } from "./format";
 
+const ACCESS_LABELS: Record<ComplexAccess, string> = {
+  edit: "עריכה",
+  view: "צפייה",
+  organic: "אורגני",
+};
+
 /** Opening or editing a מכלול (D43): a name, the existing workplaces it
  *  joins, and the commander's password, which only the operator issues.
  *
  *  Each workplace keeps its own manager and its own password. A workplace
  *  may be in several מכלולים (D56), and each one picked here gets its own
- *  permission: עריכה (the commander holds a manager's powers there) or
- *  צפייה (it shows on the combined board, nothing more). */
+ *  permission: עריכה (the commander holds a manager's powers there),
+ *  צפייה (it shows on the combined board, nothing more) or אורגני (D57:
+ *  its people stand on the מכלול's own schedule, and its commander keeps
+ *  their leave and tasks). */
 export function ComplexDialog({
   complex,
   teams,
@@ -80,14 +88,15 @@ export function ComplexDialog({
     void run(async () => {
       const team_ids = [...picked.keys()];
       const view_team_ids = team_ids.filter((id) => picked.get(id) === "view");
+      const organic_team_ids = team_ids.filter((id) => picked.get(id) === "organic");
       if (complex) {
-        await adminUpdateComplex(complex.id, { name: name.trim(), notes, team_ids, view_team_ids });
+        await adminUpdateComplex(complex.id, { name: name.trim(), notes, team_ids, view_team_ids, organic_team_ids });
         if (password) {
           await adminResetComplexPassword(complex.id, password);
           setHandover({ name: name.trim(), password });
         } else onClose();
       } else {
-        await adminCreateComplex({ name: name.trim(), password, team_ids, view_team_ids });
+        await adminCreateComplex({ name: name.trim(), password, team_ids, view_team_ids, organic_team_ids });
         setHandover({ name: name.trim(), password });
       }
     });
@@ -160,7 +169,7 @@ export function ComplexDialog({
                     </label>
                     {access ? (
                       <div className="adm-access" role="radiogroup" aria-label={`הרשאה ב${team.name}`}>
-                        {(["edit", "view"] as const).map((option) => (
+                        {(["edit", "view", "organic"] as const).map((option) => (
                           <button
                             key={option}
                             type="button"
@@ -170,7 +179,7 @@ export function ComplexDialog({
                             onClick={() => setAccess(team.id, option)}
                             disabled={busy}
                           >
-                            {option === "edit" ? "עריכה" : "צפייה"}
+                            {ACCESS_LABELS[option]}
                           </button>
                         ))}
                       </div>
@@ -180,6 +189,9 @@ export function ComplexDialog({
               })}
               <small className="adm-access-note">
                 עריכה: מפקד המכלול נכנס לניהול, מדבר עם הסוכן ומשבץ תורנויות. צפייה: המשמרת מוצגת בלוח המכלול בלבד.
+              </small>
+              <small className="adm-access-note">
+                אורגני: כוח האדם, החופשים והמטלות נשארים אצל מפקד הצוות, והחיילים משובצים בסידור משותף של המכלול שנפתח לבד.
               </small>
             </fieldset>
 
@@ -242,7 +254,10 @@ export function ComplexDialog({
                     מחיקת המכלול
                   </button>
                 </div>
-                <small className="adm-muted">מחיקה מבטלת את הקיבוץ בלבד. המשמרות ונתוניהן נשארים.</small>
+                <small className="adm-muted">מחיקה מבטלת את הקיבוץ בלבד. המשמרות ונתוניהן נשארים.
+                  {complex.teams.some((team) => team.access === "organic")
+                    ? " הסידור המשותף של הצוותים האורגניים נמחק עם המכלול."
+                    : ""}</small>
               </div>
             ) : null}
           </form>

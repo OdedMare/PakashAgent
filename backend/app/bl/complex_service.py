@@ -11,17 +11,16 @@ the board, the chat, statistics and setup all serve them unchanged; the
 guards re-check the link on every request (`api/dependencies.py`).
 """
 
-import datetime
 import re
+from contextlib import nullcontext
 from typing import Dict, List, Optional
 
-from app.bl.audit import counts_toward_staffing
+from app.bl import complex_roster
+from app.bl.complex_board import combined_board
 from app.bl.complex_routing import route as route_sentence
-from app.common.errors import AgentError, ForbiddenError, NotFoundError
-
-# The combined board reads a month view at most (six weeks): it audits every period of
-# every workplace it draws, and a month of six workplaces is a long answer.
-_MAX_BOARD_DAYS = 43
+from app.bl.complex_soldiers import soldiers_board
+from app.common.errors import AgentError, ConflictError, ForbiddenError, NotFoundError
+from app.common.time_context import israel_today
 
 # What a commander's write did, in the words the manager reads (D43). The
 # first pattern matching `METHOD path` names it; a write matching none is
@@ -80,16 +79,47 @@ class ComplexService:
     def create(
         self, name: str, password: str, team_ids: List[str],
         view_team_ids: Optional[List[str]] = None,
+        organic_team_ids: Optional[List[str]] = None,
     ) -> dict:
-        """`view_team_ids` are the teams joined for viewing only (D56)."""
+        """`view_team_ids` are the teams joined for viewing only (D56),
+        `organic_team_ids` those whose soldiers stand the מכלול's own
+        schedule (D57)."""
         clean = self._name(name)
         self._workspace.validate_password(password)
-        created = self._repository.create_complex(clean, password)
-        if team_ids:
-            self._repository.set_complex_teams(
-                created["id"], list(team_ids), list(view_team_ids or []),
-            )
+        with self._one_change():
+            created = self._repository.create_complex(clean, password)
+            if team_ids:
+                self._link(created["id"], list(team_ids), list(view_team_ids or []),
+                           list(organic_team_ids or []) or None)
         return self._admin_row(created["id"])
+
+    def _one_change(self):
+        """Links and the schedule built from them, together or not at all."""
+        change = getattr(self._repository, "complex_change", None)
+        return change() if change is not None else nullcontext()
+
+    def _link(self, complex_id, team_ids, views, organic) -> None:
+        if organic is None:
+            self._repository.set_complex_teams(complex_id, team_ids, views)
+        else:
+            self._refuse_scheduled(complex_id, set(organic) & set(team_ids))
+            self._repository.set_complex_teams(complex_id, team_ids, views, organic)
+        complex_roster.sync_complex(self._repository, complex_id)
+
+    def _refuse_scheduled(self, complex_id: str, organic: set) -> None:
+        """A team turned organic stops keeping a schedule; one still holding
+        shifts ahead would have its soldiers on two."""
+        if not organic:
+            return
+        already = {team["id"] for team in self._repository.complex_teams(complex_id)
+                   if team.get("access") == "organic"}
+        today = israel_today().isoformat()
+        for team_id in sorted(organic - already):
+            if self._repository.own_schedule_after(team_id, today):
+                raise ConflictError(
+                    "ל%s יש שיבוצים מהיום והלאה בסידור שלו. צריך לנקות אותם "
+                    "לפני שהופכים אותו לצוות אורגני"
+                    % self._repository.get_team(team_id)["name"])
 
     def update(self, complex_id: str, patch: Dict) -> dict:
         fields = {}
@@ -104,14 +134,16 @@ class ComplexService:
             if not isinstance(patch["active"], bool):
                 raise AgentError("מצב המכלול אינו תקין")
             fields["active"] = patch["active"]
-        self._repository.update_complex(complex_id, fields)
-        if "team_ids" in patch and patch["team_ids"] is not None:
-            # No `view_team_ids` sent: every team kept keeps its access.
-            views = patch.get("view_team_ids")
-            self._repository.set_complex_teams(
-                complex_id, list(patch["team_ids"]),
-                None if views is None else list(views),
-            )
+        with self._one_change():
+            self._repository.update_complex(complex_id, fields)
+            if "name" in fields:
+                complex_roster.rename_schedule(self._repository, complex_id, fields["name"])
+            if patch.get("team_ids") is not None:
+                # A list not sent: every team kept keeps that access.
+                views, organic = patch.get("view_team_ids"), patch.get("organic_team_ids")
+                self._link(complex_id, list(patch["team_ids"]),
+                           None if views is None else list(views),
+                           None if organic is None else list(organic))
         return self._admin_row(complex_id)
 
     def reset_password(self, complex_id: str, password: str) -> None:
@@ -119,7 +151,8 @@ class ComplexService:
         self._repository.set_complex_password(complex_id, password)
 
     def delete(self, complex_id: str, confirm_name: str) -> None:
-        """Removes the grouping only; every workplace stays as it was."""
+        """Removes the grouping and the מכלול's own schedule with it (D57);
+        every workplace stays as it was."""
         row = self._repository.get_complex(complex_id)
         if (confirm_name or "").strip() != row["name"].strip():
             raise AgentError("כדי למחוק יש להקליד את שם המכלול בדיוק")
@@ -161,14 +194,26 @@ class ComplexService:
             "teams": self._repository.complex_teams(complex_id),
         }
 
-    def require_team(self, complex_id: str, team_id: str) -> dict:
+    def require_team(self, complex_id: str, team_id: str, for_duty: bool = False) -> dict:
         """The team, if this commander may edit it and it is on. A team
         outside the מכלול is a 404, never a distinct refusal; one it only
-        views (D56) is told so, since the commander already sees it."""
+        views (D56) is told so, since the commander already sees it.
+
+        `for_duty` asks instead whether a duty may be set there: also in an
+        organic team, whose commander rules on it, and never on the
+        מכלול's own schedule, whose soldiers have a team (D57)."""
         for team in self._repository.complex_teams(complex_id):
             if team["id"] == team_id:
                 if not team["active"]:
                     raise AgentError("המשמרת הושבתה על ידי צוות משמרות זהב")
+                if for_duty and team.get("pool"):
+                    raise AgentError("תורנות נקבעת בצוות האורגני של החייל/ת")
+                if team.get("access") == "organic":
+                    if for_duty:
+                        return team
+                    raise ForbiddenError(
+                        "%s הוא צוות אורגני: את החיילים, החופשים והמטלות שלו מנהל "
+                        "המפקד שלו, והמשמרות שלהם בסידור המכלול" % team["name"])
                 if team.get("access", "edit") != "edit":
                     raise ForbiddenError(
                         "למכלול יש הרשאת צפייה בלבד במשמרת %s" % team["name"])
@@ -176,28 +221,9 @@ class ComplexService:
         raise NotFoundError("המשמרת לא נמצאה")
 
     def board(self, complex_id: str, start: str, end: str) -> dict:
-        """Every workplace's schedule over `start`..`end`, side by side.
-
-        Each workplace is read through the same `periods_between` its own
-        board reads, as its boss: drafts included, since the commander holds
-        a manager's powers in each."""
-        first, last = _date(start), _date(end)
-        if first is None or last is None or first > last:
-            raise AgentError("טווח התאריכים אינו תקין")
-        if (last - first).days >= _MAX_BOARD_DAYS:
-            raise AgentError("טווח התאריכים ארוך מדי")
-        teams = []
-        for team in self._repository.complex_teams(complex_id):
-            periods, shadows = [], set()
-            if team["active"] and self._schedules is not None:
-                periods = self._schedules.periods_between(
-                    team["id"], start, end, role="boss"
-                )
-                shadows = _shadows(self._repository.team_profile(team["id"]))
-            teams.append(dict(
-                team, periods=[_compact(p, shadows) for p in periods],
-            ))
-        return {"start": start, "end": end, "teams": teams}
+        """Every workplace's schedule, side by side (`complex_board.py`)."""
+        return combined_board(
+            self._repository, self._schedules, complex_id, start, end)
 
     def route(self, complex_id: str, content: str) -> dict:
         """Which of the commander's משמרות a chat sentence is about
@@ -232,59 +258,12 @@ class ComplexService:
             "notices": self._repository.commander_notices(team_id),
         }
 
+    def soldiers(self, team_id: str, start: str, end: str) -> dict:
+        """An organic commander's own soldiers on the מכלול's schedule."""
+        return soldiers_board(self._repository, team_id, start, end)
+
     def mark_seen(self, team_id: str) -> None:
         self._repository.mark_commander_notices_seen(team_id)
-
-
-def _date(value: str) -> Optional[datetime.date]:
-    try:
-        return datetime.date.fromisoformat(str(value or "")[:10])
-    except ValueError:
-        return None
-
-
-def _shadows(profile: Optional[dict]) -> set:
-    """Who on this roster stands on a shift without filling a seat — the
-    audit's own definition (`counts_toward_staffing`), so the combined
-    board counts seats exactly as the משמרת's own board does."""
-    profile = profile if isinstance(profile, dict) else {}
-    return {
-        str(person.get("name"))
-        for person in profile.get("employees") or []
-        if isinstance(person, dict) and not counts_toward_staffing(person, profile)
-    }
-
-
-def _compact(period: dict, shadows: Optional[set] = None) -> dict:
-    """What the combined board draws of a period: its slots and who is on
-    them. Not the audit, the notes or the generation state."""
-    shadows = shadows or set()
-    return {
-        "id": period["id"],
-        "starts_on": period["starts_on"],
-        "ends_on": period["ends_on"],
-        "status": period["status"],
-        "slots": [
-            {
-                "shift_name": slot["shift_name"],
-                "slot_date": slot["slot_date"],
-                "start_time": slot.get("start_time", ""),
-                "end_time": slot.get("end_time", ""),
-                "headcount": slot.get("headcount", 0),
-            }
-            for slot in period.get("slots", [])
-        ],
-        "assignments": [
-            {
-                "employee": row["employee"],
-                "shift": row["shift"],
-                "date": row["date"],
-                "counts": row["employee"] not in shadows,
-            }
-            for row in period.get("assignments", [])
-        ],
-        "warnings": len(period.get("warnings", [])),
-    }
 
 
 __all__ = ["ComplexService", "describe_action"]

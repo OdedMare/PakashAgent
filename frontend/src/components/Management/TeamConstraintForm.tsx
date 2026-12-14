@@ -15,11 +15,15 @@ import { WEEKDAYS, text } from "./teamLabels";
 export function ConstraintForm({
   names,
   shiftNames,
+  permanent = true,
   onCancel,
   onSubmit,
 }: {
   names: string[];
   shiftNames: string[];
+  /** A weekly rule is kept on the person's own roster row; off where that
+   *  row belongs to another team (D57). */
+  permanent?: boolean;
   onCancel: () => void;
   onSubmit: (input: {
     employee: string;
@@ -102,7 +106,7 @@ export function ConstraintForm({
         <span>משך האילוץ</span>
         <select value={duration} onChange={(event) => setDuration(event.target.value as "temporary" | "permanent")}>
           <option value="temporary">זמני — לתאריך מסוים</option>
-          <option value="permanent">קבוע — חוזר בכל שבוע</option>
+          {permanent ? <option value="permanent">קבוע — חוזר בכל שבוע</option> : null}
         </select>
       </label>
 

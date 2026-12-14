@@ -46,5 +46,10 @@ class TeamView(Workspace):
     # (D43, D56), and the one whose commander is inside right now, if any.
     complexes: List[Dict[str, Any]] = Field(default_factory=list)
     complex: Optional[Dict[str, Any]] = None
+    # Set for an organic team (D57): {"id", "name"} of the מכלול whose
+    # schedule its soldiers stand.
+    organic_of: Optional[Dict[str, Any]] = None
+    # Set on a מכלול's own schedule: the organic teams standing it.
+    organic_teams: Optional[List[Dict[str, Any]]] = None
     # True when the boss session is the commander's, not the manager's.
     commander: bool = False

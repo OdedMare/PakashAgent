@@ -3,6 +3,7 @@
 import datetime
 from typing import Any, Dict, List
 
+from app.bl import complex_roster
 from app.bl.audit import personal_summary
 from app.common.time_context import israel_today
 from app.bl.employee_service.values import (
@@ -32,16 +33,22 @@ class PersonalView:
         schedule is read: hours the manager is still moving around are not
         yet a commitment.
         """
-        profile = self._repository.team_profile(team_id) or {}
-        schedule = self._schedules.current(team_id, role="member")
+        stands, name, complex_name = self._stands(team_id, employee)
+        profile = self._repository.team_profile(stands) or {}
+        schedule = self._schedules.current(stands, role="member")
         assignments = (schedule or {}).get("assignments") or []
-        changes = self._changes(team_id, employee)
+        changes = self._changes(team_id, employee, stands, name)
         return {
-            "employee": employee,
+            # The name the schedule calls them, which is what the screen
+            # finds their shifts by.
+            "employee": name,
+            # Set for a soldier of an organic team (D57): their shifts are
+            # the מכלול's, and a swap there is not offered.
+            "organic_of": complex_name,
             "schedule": schedule,
-            "summary": self._summary(team_id, employee, schedule, profile),
+            "summary": self._summary(stands, name, schedule, profile),
             # Who else is on each of their shifts, read off the same grid.
-            "teammates": teammates(assignments, employee),
+            "teammates": teammates(assignments, name),
             "requests": self._repository.list_requests(team_id, employee=employee),
             "swaps": self._swaps.my_swaps(team_id, employee),
             # "Somebody is waiting on you" is a different badge from
@@ -54,6 +61,15 @@ class PersonalView:
             "shifts": shifts(profile),
             "duties": self._duties(team_id, employee),
         }
+
+    def _stands(self, team_id: str, employee: str) -> tuple:
+        """Where this person's shifts are, and under what name: their own
+        team, or the מכלול's schedule for an organic team's soldier."""
+        pool = complex_roster.pool_of(self._repository, team_id)
+        if pool is None:
+            return team_id, employee, ""
+        name = self._repository.pool_name(pool["team_id"], team_id, employee)
+        return pool["team_id"], name or employee, pool["complex_name"]
 
     def _duties(self, team_id: str, employee: str) -> List[dict]:
         """Their own מכלול duties, from a week back to eight weeks ahead
@@ -77,6 +93,12 @@ class PersonalView:
         self._repository.acknowledge(team_id, employee)
         return {"employee": employee, "unseen": 0}
 
+    def _naming(self, team_id: str, employee: str) -> List[dict]:
+        return [
+            row for row in self._repository.change_log(team_id, limit=_LOG_SCAN)
+            if employee in (text(row.get("employee")), text(row.get("replaced_employee")))
+        ]
+
     def _summary(self, team_id: str, employee: str, schedule, profile: dict) -> dict:
         start, end = window(schedule)
         return personal_summary(
@@ -89,12 +111,12 @@ class PersonalView:
             ),
         )
 
-    def _changes(self, team_id: str, employee: str) -> List[dict]:
+    def _changes(self, team_id, employee, stands, name) -> List[dict]:
         identity = self._repository.find_identity(team_id, employee) or {}
-        naming = [
-            row for row in self._repository.change_log(team_id, limit=_LOG_SCAN)
-            if employee in (text(row.get("employee")), text(row.get("replaced_employee")))
-        ]
+        naming = self._naming(team_id, employee)
+        if stands != team_id:
+            naming = sorted(naming + self._naming(stands, name),
+                            key=lambda row: row["created_at"], reverse=True)
         return mark_unseen(naming[:_LOG_KEEP], identity.get("acknowledged_at"))
 
 

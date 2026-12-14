@@ -46,7 +46,12 @@ _GLOBAL = ""
 
 
 class ReadCache:
-    def __init__(self, hub, store, today: Callable[[], Any] = israel_today):
+    def __init__(self, hub, store, today: Callable[[], Any] = israel_today,
+                 uncached: Callable[[str], bool] = lambda team_id: False):
+        """`uncached(team_id)`: a team whose reads other teams' writes can
+        change -- a מכלול's own schedule, whose leave lives in its organic
+        teams (D57). Its own counter would not retire them."""
+        self._uncached = uncached
         self._hub = hub
         self._store = store
         self._today = today
@@ -58,7 +63,7 @@ class ReadCache:
         """`load()`'s answer, JSON-ready -- from Redis when it is current."""
         ttl = self._ttl()
         client = self._hub.client() if ttl else None
-        if client is None:
+        if client is None or self._uncached(team_id):
             return jsonable_encoder(load())
         try:
             self._settle(client)

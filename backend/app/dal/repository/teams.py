@@ -109,9 +109,11 @@ class TeamRepository(RepositoryBase):
         Deliberately returns the id and name only. The list is shown to
         anyone who loads the page -- it is how a boss finds their own team --
         so it must not carry the password hash or the member token with it.
+        A מכלול's own schedule (D57) has no door of its own and is left out.
         """
         return self._all(
-            "SELECT id, name, created_at, active FROM teams ORDER BY name"
+            "SELECT id, name, created_at, active FROM teams "
+            "WHERE pool_of IS NULL ORDER BY name"
         )
 
     def authenticate_boss(self, team_id: str, password: str) -> dict:

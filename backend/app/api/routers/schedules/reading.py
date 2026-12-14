@@ -7,11 +7,18 @@ from fastapi import APIRouter, Depends
 
 from app.api.contracts import ManagementOverview, Schedule
 from app.api.routers.schedules.base import RouteGroup
+from app.common.sessions import ROLE_BOSS
 
 
 class ReadingRoutes(RouteGroup):
     def register(self, router: APIRouter) -> None:
         service, visitor, cache = self.service, self.visitor, self.cache
+
+        def reads(session: dict) -> tuple:
+            """The team whose schedule this session sees, and its role: a
+            member of an organic team sees the מכלול's (D57)."""
+            team, role = session["team_id"], session["role"]
+            return (team if role == ROLE_BOSS else service.member_team(team)), role
 
         @router.get("/overview", response_model=ManagementOverview)
         def overview(session: dict = Depends(visitor)) -> dict:
@@ -22,14 +29,14 @@ class ReadingRoutes(RouteGroup):
             their view a view of something finished rather than of the
             manager's working draft.
             """
-            team, role = session["team_id"], session["role"]
+            team, role = reads(session)
             return cache.read(team, "overview", (role,),
                               lambda: service.overview(team, role))
 
         @router.get("/current")
         def current(session: dict = Depends(visitor)):
             """The period in play, or null when none has been built yet."""
-            team, role = session["team_id"], session["role"]
+            team, role = reads(session)
             return cache.read(team, "current", (role,),
                               lambda: service.current(team, role))
 
@@ -42,7 +49,7 @@ class ReadingRoutes(RouteGroup):
             `visitor` and not `boss`: the role is passed down, so a member
             reaches only published periods exactly as `/current` gives them.
             """
-            team, role = session["team_id"], session["role"]
+            team, role = reads(session)
             return cache.read(team, "at", (day, role),
                               lambda: service.period_at(team, day, role))
 
@@ -55,6 +62,6 @@ class ReadingRoutes(RouteGroup):
             `visitor` for the reason `/at` is — the role is passed down, and
             a member reaches published periods only.
             """
-            team, role = session["team_id"], session["role"]
+            team, role = reads(session)
             return cache.read(team, "between", (start, end, role),
                               lambda: service.periods_between(team, start, end, role))

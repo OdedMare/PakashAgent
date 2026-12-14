@@ -1,4 +1,4 @@
-import type { DayCycle } from "@/types";
+import type { DayCycle, WorkplaceProfile } from "@/types";
 
 /** Day-based cycles as the setup screens name them.
  *
@@ -86,4 +86,14 @@ export function defaultOffset(cycle: DayCycle, group: string): number {
 export function groupOffset(cycle: DayCycle, group: string): number {
   const stated = cycle.offsets?.[group];
   return typeof stated === "number" ? stated : defaultOffset(cycle, group);
+}
+
+/** Every day cycle somebody on this roster may turn on, for naming it. A
+ *  מכלול's own schedule holds people of several teams, each with cycles of
+ *  its own (D57); an ordinary team's are simply its own. */
+export function rosterDayCycles(profile: WorkplaceProfile | null | undefined): DayCycle[] {
+  return [
+    ...(profile?.workplace?.day_cycles ?? []),
+    ...Object.values(profile?.home_units ?? {}).flatMap((unit) => unit.workplace?.day_cycles ?? []),
+  ];
 }

@@ -2,6 +2,7 @@
 
 from typing import List
 
+from app.bl.rotation.home import home_profile
 from app.bl.rotation.presence import closure_status, presence_status
 from app.bl.rotation.vocabulary import exit_pattern, label
 from app.bl.audit.checks.base import AuditCheck, AuditInput
@@ -37,6 +38,7 @@ class CrossRotationCheck(AuditCheck):
 
 
 def _message(profile: dict, person: dict, name: str, shift: str, date: str) -> str:
+    profile = home_profile(profile, person)
     group = text(person.get("rotation_group"))
     if not group:
         return "%s משובץ ל%s בתאריך %s, בסופ״ש שבו הוא/היא בבית." % (name, shift, date)

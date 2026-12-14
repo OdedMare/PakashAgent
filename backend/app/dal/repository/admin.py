@@ -68,8 +68,10 @@ _EDITABLE = ("name", "active", "notes")
 
 class AdminRepository(RepositoryBase):
     def admin_teams(self) -> List[dict]:
-        """Every workspace with its headline numbers, newest first."""
-        rows = self._all(_TEAM_STATS + " ORDER BY t.created_at DESC")
+        """Every workspace with its headline numbers, newest first. A
+        מכלול's own schedule is managed with its מכלול, not here (D57)."""
+        rows = self._all(
+            _TEAM_STATS + " WHERE t.pool_of IS NULL ORDER BY t.created_at DESC")
         return [_with_headcount(row) for row in rows]
 
     def admin_team(self, team_id: str) -> dict:
@@ -108,8 +110,9 @@ class AdminRepository(RepositoryBase):
         """Server-wide figures for the console's overview row."""
         rows = self._all("""
             SELECT
-                (SELECT count(*) FROM teams) AS teams,
-                (SELECT count(*) FROM teams WHERE active) AS active_teams,
+                (SELECT count(*) FROM teams WHERE pool_of IS NULL) AS teams,
+                (SELECT count(*) FROM teams
+                    WHERE active AND pool_of IS NULL) AS active_teams,
                 (SELECT count(*) FROM employee_identities) AS identities,
                 (SELECT count(*) FROM schedules) AS periods,
                 (SELECT count(*) FROM assignments) AS assignments,

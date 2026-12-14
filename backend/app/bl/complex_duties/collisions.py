@@ -18,6 +18,7 @@ the commander (D43) and are told to the team like every other one.
 """
 
 import datetime
+from contextlib import nullcontext
 from typing import Callable, Dict, List
 
 from app.common.actor import acting_as
@@ -39,22 +40,27 @@ class DutyCollisions:
         self._notify = notify
         self._today = today or (lambda: israel_today().isoformat())
 
-    def resolve(self, complex_id: str, conflicts: List[dict]) -> List[dict]:
+    def resolve(self, complex_id: str, conflicts: List[dict], told: bool = True) -> List[dict]:
         """Each conflict with its `outcome`. Draft rows are grouped per
-        schedule, so a whole approved fill opens one rebuild per week."""
+        schedule, so a whole approved fill opens one rebuild per week.
+
+        `told=False` when an organic team's own commander approved the duty
+        (D57): the writes are theirs, and the מכלול's schedule, where the
+        shift is, shows the gap to its commander by itself."""
+        notify = self._notify if told else (lambda *_: None)
         if self._schedules is None:
             return [dict(row, outcome=PUBLISHED if row["status"] == "published" else PAST)
                     for row in conflicts]
         today = self._today()
         drafts: Dict[tuple, List[dict]] = {}
         done = []
-        with acting_as("commander:" + complex_id):
+        with acting_as("commander:" + complex_id) if told else nullcontext():
             for row in conflicts:
                 if row["date"] < today:
                     done.append(dict(row, outcome=PAST))
                 elif row["status"] == "published":
                     done.append(dict(row, outcome=PUBLISHED))
-                    self._notify(row["team_id"], complex_id, _published(row))
+                    notify(row["team_id"], complex_id, _published(row))
                 elif self._vacate(row):
                     drafts.setdefault((row["team_id"], row["schedule_id"]), []).append(row)
                 else:
@@ -62,7 +68,7 @@ class DutyCollisions:
             for (team_id, schedule_id), rows in drafts.items():
                 outcome = VACATED if self._refill(team_id, schedule_id, rows) else VACATED_ONLY
                 done += [dict(row, outcome=outcome) for row in rows]
-                self._notify(team_id, complex_id, _VACATED_NOTICE)
+                notify(team_id, complex_id, _VACATED_NOTICE)
         return done
 
     def _vacate(self, row: dict) -> bool:

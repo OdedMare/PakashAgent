@@ -245,3 +245,36 @@
 .manual-section > header { cursor: pointer; }
 .manual-section > header > div { min-width: 0; }
 .manual-section-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A מכלול's own schedule and its organic teams (D57). */
+.manual-organic-note {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  color: var(--text-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+}
+
+.manual-row.pool-soldier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.pool-soldier > div:first-child {
+  display: grid;
+  flex: 1 1 12rem;
+}
+
+.pool-soldier > div:first-child span,
+.pool-soldier > small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.pool-soldier > div:not(:first-child) {
+  flex: 1 1 14rem;
+}

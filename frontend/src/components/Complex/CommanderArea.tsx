@@ -176,8 +176,22 @@ export function CommanderArea({
   // The משמרות this מכלול may edit (D56): the only ones it can enter, talk
   // to, read the statistics of or seat duties in. The rest it only sees.
   const editable = useMemo(
-    () => commander.teams.filter((unit) => unit.access !== "view"),
+    () => commander.teams.filter((unit) => unit.access === "edit"),
     [commander.teams],
+  );
+  // An organic team (D57) is not a משמרת here: its people stand on the
+  // מכלול's own schedule, and it takes duties through its own commander.
+  const organic = useMemo(
+    () => commander.teams.filter((unit) => unit.access === "organic"),
+    [commander.teams],
+  );
+  const shiftUnits = useMemo(
+    () => commander.teams.filter((unit) => unit.access !== "organic"),
+    [commander.teams],
+  );
+  const dutyUnits = useMemo(
+    () => [...editable.filter((unit) => !unit.pool), ...organic],
+    [editable, organic],
   );
   const canEdit = (id: string | null) => editable.some((unit) => unit.id === id);
   const firstActive = editable.find((unit) => unit.active)?.id ?? null;
@@ -268,7 +282,7 @@ export function CommanderArea({
             >
               <Network size={15} /><span>כל המשמרות</span>
             </button>
-            {commander.teams.map((unit) => (
+            {shiftUnits.map((unit) => (
               <button
                 type="button"
                 key={unit.id}
@@ -319,7 +333,7 @@ export function CommanderArea({
                 <h1 id="cmd-title">{PAGE_COPY[page].title}</h1>
                 <p>{PAGE_COPY[page].lede}</p>
               </div>
-              <span className="manager-analytics-status">{commander.teams.length} משמרות</span>
+              <span className="manager-analytics-status">{shiftUnits.length} משמרות</span>
             </header>
             {tool ? (
               <div className="cmd-tools">
@@ -351,7 +365,7 @@ export function CommanderArea({
                       openAgent(toolUnit);
                     }}
                   />
-                ) : commander.teams.length === 0 ? (
+                ) : editable.length === 0 ? (
                   <p className="cmd-empty">עדיין לא שויכו משמרות למכלול. צוות משמרות זהב משייך אותן.</p>
                 ) : (
                   <CrewStage label="פותח את המשמרת…" />
@@ -364,6 +378,7 @@ export function CommanderArea({
                 {head}
                 <UnitsView
                   units={units}
+                  organic={organic}
                   days={days}
                   busy={busy}
                   onEnter={enter}
@@ -376,7 +391,7 @@ export function CommanderArea({
           <div className="board cmd-board">
             {head}
             {view === "duties" ? (
-              <DutiesView days={days} today={localToday()} units={editable} dark={dark} />
+              <DutiesView days={days} today={localToday()} units={dutyUnits} dark={dark} />
             ) : state.board === null ? (
               <CrewStage label="טוען את לוח המכלול…" />
             ) : (
@@ -467,7 +482,7 @@ export function CommanderArea({
           <div className="manager-drawer-head">
             <div>
               <strong>סוכן המכלול</strong>
-              <span>{commander.teams.length} משמרות</span>
+              <span>{shiftUnits.length} משמרות</span>
             </div>
             <button type="button" className="icon-button" onClick={() => setDrawerOpen(false)} aria-label="סגירה">
               <X size={17} />

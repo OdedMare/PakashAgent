@@ -37,6 +37,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   employee_reported: "העובד מסר",
   setup: "מהגדרת היחידה",
   complex: "מפקד המכלול",
+  organic: "מפקד הצוות האורגני",
 };
 
 export const EXIT_PATTERN_LABELS: Record<string, string> = {

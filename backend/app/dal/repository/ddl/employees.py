@@ -71,6 +71,16 @@ ALTER TABLE constraint_requests
 
 COMMIT;
 
+-- A request may ask for a מטלה (a course, an appointment on duty) rather
+-- than time off: it carries hours, and approval writes a `duties` row.
+ALTER TABLE constraint_requests
+    ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'availability'
+        CHECK (kind IN ('availability', 'duty')),
+    ADD COLUMN IF NOT EXISTS start_time TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS end_time TEXT NOT NULL DEFAULT '';
+
+COMMIT;
+
 CREATE INDEX IF NOT EXISTS constraint_requests_team_idx
     ON constraint_requests (team_id, status, created_at DESC);
 

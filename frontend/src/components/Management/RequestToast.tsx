@@ -4,6 +4,7 @@ import { Inbox, X } from "lucide-react";
 import { useEffect } from "react";
 
 import { requestPeriodLabel } from "@/components/dateFormat";
+import { requestAsks } from "@/lib/requests";
 import type { ConstraintRequestRow } from "@/types";
 
 /** The pop-up that says an employee just submitted a constraint.
@@ -44,13 +45,13 @@ export function RequestToast({
       <div className="request-toast-body">
         <strong>
           {more > 0
-            ? `${arrivals.length} אילוצים חדשים ממתינים לאישור`
-            : `${latest.employee} שלח/ה אילוץ חדש`}
+            ? `${arrivals.length} בקשות חדשות ממתינות לאישור`
+            : `${latest.employee} שלח/ה בקשה חדשה`}
         </strong>
         <span>
           {more > 0
             ? `האחרון: ${latest.employee} · ${requestPeriodLabel(latest)}`
-            : `${requestPeriodLabel(latest)} · ${latest.available ? "מבקש/ת לעבוד" : "מבקש/ת לא לעבוד"}`}
+            : `${requestPeriodLabel(latest)} · ${requestAsks(latest)}`}
         </span>
       </div>
       <button type="button" className="request-toast-open" onClick={onOpen}>

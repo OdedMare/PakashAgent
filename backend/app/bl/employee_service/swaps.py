@@ -7,6 +7,7 @@ constraint request" to "a request", with the manager as sole decider.
 
 from typing import List
 
+from app.bl import complex_roster
 from app.bl.change_plans.confirmed import apply_confirmed_change
 from app.bl.employee_service.values import (
     ACTION_SWAP_REJECTED, find_assignment, iso_date, require_reason, text,
@@ -33,6 +34,8 @@ class SwapRequests:
         belong to the people they are claimed for. Read from the published
         schedule only -- a draft shift is not the manager's commitment yet.
         """
+        if complex_roster.pool_of(self._repository, team_id) is not None:
+            raise AgentError("את הסידור של המכלול משנה רק מפקד המכלול. אפשר לבקש ממנו החלפה")
         schedule = self._schedules.current(team_id, role="member")
         if not schedule:
             raise AgentError("אין סידור מפורסם להחליף בו משמרות")

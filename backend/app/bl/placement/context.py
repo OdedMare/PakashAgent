@@ -74,10 +74,7 @@ class PlacementContext:
             # Not an audit warning -- eligibility is a fact about the roster,
             # not the week -- but to the manager it is the same kind of
             # information: a reason this placement is odd.
-            reasons.insert(0, (
-                "%s לא מוגדר/ת למשמרת %s בפרופיל של מקום העבודה."
-                % (employee, shift_name)
-            ))
+            reasons.insert(0, values.ineligible_message(self.profile, employee, shift_name))
         return {
             "ok": not reasons,
             # Hard unavailability is an invariant; all other findings remain

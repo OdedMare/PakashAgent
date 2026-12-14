@@ -6,6 +6,7 @@ from app.common.actor import current_actor
 from app.common.change_plan import current_plan_id
 from app.common.errors import AgentError, NotFoundError
 from app.dal.repository.base import RepositoryBase, new_id
+from app.dal.repository.constraint_rows import SCHEDULING_CONSTRAINTS
 from app.dal.repository.schedule_vocabulary import (
     PREFERENCE_ACTIVE, PREFERENCE_GENERAL, PREFERENCE_KINDS,
     PREFERENCE_STATUSES, SOURCE_MANAGER, SOURCES,
@@ -69,36 +70,14 @@ class AvailabilityRepository(RepositoryBase):
         self, team_id: str, starts_on: Optional[str] = None,
         ends_on: Optional[str] = None, employee: Optional[str] = None,
     ) -> List[dict]:
-        """Availability and blocking duties, in one scheduling shape."""
-        query = """
-            SELECT * FROM (
-                SELECT id, team_id, employee, constraint_date, shift_name,
-                       available, start_time, end_time, is_hard, reason,
-                       source, created_at, 'availability' AS constraint_type
-                FROM availability
-                UNION ALL
-                SELECT id, team_id, employee, duty_date AS constraint_date,
-                       '' AS shift_name, FALSE AS available,
-                       start_time, end_time, TRUE AS is_hard, reason,
-                       source, created_at, 'duty' AS constraint_type
-                FROM duties
-                UNION ALL
-                -- A מכלול duty holds the soldier for the whole day: no
-                -- hours, which `audit/constraints.py` reads as the day from
-                -- midnight to midnight.
-                SELECT cd.id, cd.team_id, cd.employee,
-                       cd.duty_date AS constraint_date, '' AS shift_name,
-                       FALSE AS available, '' AS start_time, '' AS end_time,
-                       TRUE AS is_hard, dt.name AS reason,
-                       'complex' AS source, cd.created_at,
-                       'duty' AS constraint_type
-                FROM complex_duties cd
-                JOIN complex_duty_types dt ON dt.id = cd.duty_type_id
-                WHERE cd.blocks
-            ) AS scheduling_constraints
-            WHERE team_id=%s
+        """Availability and blocking duties, in one scheduling shape.
+
+        For a מכלול's own schedule the rows its soldiers' organic teams
+        recorded come too, under the name this schedule knows them by
+        (D57): the leave is kept once, where its commander approves it.
         """
-        params: List[object] = [team_id]
+        query = SCHEDULING_CONSTRAINTS
+        params: List[object] = [team_id, team_id, team_id]
         if starts_on:
             # The previous day's overnight duty may overlap the first shift.
             query += " AND constraint_date >= %s::date - CASE WHEN constraint_type='duty' THEN 1 ELSE 0 END"
@@ -142,6 +121,18 @@ class AvailabilityRepository(RepositoryBase):
             (row_id, team_id),
         ):
             raise AgentError("תורנות מכלול נקבעת ומבוטלת על ידי מפקד המכלול")
+        if self._all("""
+            SELECT 1 FROM complex_people m
+            WHERE m.pool_team_id=%s AND (
+                EXISTS (SELECT 1 FROM availability a WHERE a.id=%s
+                        AND a.team_id=m.team_id AND a.employee=m.employee)
+                OR EXISTS (SELECT 1 FROM duties d WHERE d.id=%s
+                           AND d.team_id=m.team_id AND d.employee=m.employee)
+                OR EXISTS (SELECT 1 FROM complex_duties c WHERE c.id=%s
+                           AND c.team_id=m.team_id AND c.employee=m.employee))
+            LIMIT 1
+        """, (team_id, row_id, row_id, row_id)):
+            raise AgentError("האילוץ נקבע בצוות האורגני, ורק המפקד שלו יכול לבטל אותו")
         self._execute(
             "DELETE FROM availability WHERE id=%s AND team_id=%s", (row_id, team_id),
         )

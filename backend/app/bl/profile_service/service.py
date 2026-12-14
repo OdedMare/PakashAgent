@@ -3,7 +3,7 @@
 import copy
 from typing import Any, Callable, Dict, List, Optional
 
-from app.bl import compiled_sources, qualification
+from app.bl import compiled_sources, complex_roster, qualification
 from app.bl.change_plans.confirmed import apply_confirmed_change
 from app.bl.profile_service import roster
 from app.bl.profile_service import shifts as shift_rules
@@ -99,6 +99,8 @@ class ProfileService:
         current = self._repository.team_profile(team_id)
         creating = current is None
         current = current or {}
+        if complex_roster.is_pool(current) and (renamed_employees or removed_employees):
+            raise AgentError("שמות החיילים מנוהלים בצוותים האורגניים שלהם")
         changes = IdentityChanges.read(current, renamed_employees, renamed_shifts,
                                        removed_employees)
         current = changes.apply(current)
@@ -115,8 +117,18 @@ class ProfileService:
         return saved
 
     def _save(self, team_id, updated, revision, creating, changes) -> dict:
+        saved = self._write(team_id, updated, revision, creating, changes)
+        # An organic team's soldiers stand the מכלול's schedule: its roster
+        # follows in this same transaction (D57).
+        complex_roster.sync_team(
+            self._repository, team_id, changes.employees, changes.removed)
+        return saved
+
+    def _write(self, team_id, updated, revision, creating, changes) -> dict:
         if creating:
-            roster.validate_first_profile(updated)
+            # An organic team has no shifts of its own to ask for.
+            organic = complex_roster.pool_of(self._repository, team_id) is not None
+            roster.validate_first_profile(updated, needs_shifts=not organic)
             updated["completeness"] = {
                 "complete": True, "missing_topics": [], "open_points": [],
             }
@@ -234,7 +246,9 @@ def _prepare_profile(current, employees, shifts, workplace, rules, dependencies,
     if dependencies is not None:
         updated["dependencies"] = text_list(dependencies)
     _apply_sections(updated, sections)
-    roster.validate_rotation_groups(updated)
+    if not complex_roster.is_pool(updated):
+        # A מכלול's people were checked against their own team's cycles.
+        roster.validate_rotation_groups(updated)
     return updated
 
 
@@ -246,7 +260,9 @@ def _apply_workplace(updated: dict, current: dict, offered: Optional[dict]) -> N
 
 
 def _apply_roster(updated: dict, current: dict, employees, shift_rows) -> None:
-    if employees is not None:
+    if employees is not None and complex_roster.is_pool(current):
+        updated["employees"] = complex_roster.edited_roster(current, employees)
+    elif employees is not None:
         default = text((updated.get("workplace") or {}).get("rotation_mode")) or "round"
         edited = roster.employees(employees, default_exit_pattern=default)
         keep_existing_names(current.get("employees"), edited, "עובד")

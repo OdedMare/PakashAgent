@@ -85,7 +85,8 @@ def test_a_commander_sets_a_duty_and_the_team_sees_it(repo):  # noqa: F811
     notices = client.get("/api/complex/notices").json()["notices"]
     assert [n["action"] for n in notices] == ["שיבץ תורנות מכלול"]
     assert told == [(team["id"], created["id"], "שיבץ תורנות מכלול")]
-    [change] = repo.change_log(team["id"])
+    # Beside the confirmed plan's own receipt.
+    [change] = [row for row in repo.change_log(team["id"]) if row["action"] == "complex_duty"]
     assert (change["action"], change["employee"], change["actor"]) == (
         "complex_duty", "דנה", "commander:" + created["id"])
     assert client.get("/api/complex/duties", params={"start": DAY, "end": DAY}).status_code == 401

@@ -3,6 +3,7 @@
 import datetime
 from typing import Any, List, Optional
 
+from app.bl import complex_roster
 from app.bl.audit import constraint_conflicts
 from app.bl.change_plans.confirmed import apply_confirmed_change
 from app.bl.schedule_service.constants import ACTION_CONSTRAINT, ACTION_REMOVED
@@ -101,12 +102,33 @@ class ConstraintService:
         return row
 
     def _remove_conflicting_assignments(self, team_id: str, constraint: dict) -> None:
-        """A hard constraint immediately vacates every conflicting stored row."""
+        """A hard constraint immediately vacates every conflicting stored row.
+
+        An organic team's soldier stands the מכלול's schedule (D57). There a
+        draft is vacated the same way, while a published week is the מכלול
+        commander's to change: the shift stays, the audit flags it, and the
+        schedule's history says whose leave it was."""
+        self._vacate(team_id, constraint)
+        pool = complex_roster.pool_of(self._repository, team_id)
+        name = pool and self._repository.pool_name(
+            pool["team_id"], team_id, constraint["employee"])
+        if name:
+            self._vacate(pool["team_id"], dict(constraint, employee=name), drafts_only=True)
+
+    def _vacate(self, team_id: str, constraint: dict, drafts_only: bool = False) -> None:
         for period in self._repository.list_schedules(team_id):
             schedule = self._repository.get_schedule(period["id"], team_id)
             for row in schedule.get("assignments") or []:
                 candidate = dict(row, date=iso(row.get("date")))
                 if not constraint_conflicts(candidate, constraint):
+                    continue
+                if drafts_only and schedule.get("status") == "published":
+                    self._repository.append_change(
+                        team_id, ACTION_CONSTRAINT, schedule_id=schedule["id"],
+                        employee=row["employee"], slot_date=iso(row.get("date")),
+                        shift_name=row.get("shift") or "",
+                        agent_reason="הצוות האורגני אישר היעדרות; המשמרת פורסמה וצריך מחליף/ה",
+                    )
                     continue
                 self._repository.remove_assignment(row["id"], team_id)
                 self._repository.append_change(

@@ -153,7 +153,9 @@ def _option(context, person, shift_name, slot_date, day, load, shift_names, seat
             if values.is_eligible(context.profile, name, item)
         ],
         "rotation_group": rotation_group,
-        "rotation": rotation.label(_cycle_of(context.profile, person), rotation_group, context.profile)
+        "rotation": rotation.label(
+            _cycle_of(context.profile, person), rotation_group,
+            rotation.home_profile(context.profile, person))
         or _personal_label(person, exit_pattern),
         "closing": bool(
             day is not None
@@ -174,6 +176,7 @@ def _personal_label(person: dict, exit_pattern: str) -> str:
 def _cycle_of(profile: dict, person: dict) -> str:
     """Which cycle a person turns on -- ג, ד and ה name a תלתון, a רבעון or a
     חמישון, so the label needs the cycle, not just the letter."""
+    profile = rotation.home_profile(profile, person)
     pattern = rotation.exit_pattern(profile, person)
     if pattern in ("round", "triplet", "quad", "quint", "hamshushim", "shushim") or rotation.is_day_cycle(pattern):
         return pattern

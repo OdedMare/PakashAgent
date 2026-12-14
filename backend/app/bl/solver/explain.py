@@ -32,6 +32,9 @@ from app.bl.solver.rows import roles
 
 LABELS = {
     "ineligible": "לא כשירים למשמרת",
+    "not_relevant": "מסומנים כלא רלוונטיים למשמרות",
+    "no_nights": "לא עושים משמרות לילה",
+    "no_permission": "בלי הרשאה למשמרת המיוחדת",
     "unavailable": "לא זמינים (אילוץ או היעדרות)",
     "away": "בבית לפי הסבב",
     "duty": "בתורנות או במשימה",

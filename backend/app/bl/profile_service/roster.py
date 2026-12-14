@@ -78,6 +78,7 @@ def _employee(row: dict, default_exit_pattern: str) -> dict:
     })
     row.pop("qualifications", None)
     row.update(unit_rules.person_fields(dict(raw)))
+    row.update(unit_rules.advanced_fields(row, service_type))
     if not isinstance(row.get("counts_toward_staffing"), bool):
         row["counts_toward_staffing"] = service_type != "overlap"
     return row
@@ -212,7 +213,9 @@ def employee_item(item: dict) -> dict:
         **{key: item[key] for key in ("service_type", "reserve_days_per_week", "reserve_min_days",
                                  "reserve_consecutive", "reserve_call", "daily_days",
                                  "daily_start", "daily_end", "closure_every", "closure_from",
-                                 "min_weekly_shifts", "max_weekly_shifts")
+                                 "min_weekly_shifts", "max_weekly_shifts",
+                                 "basic_training", "squad", "shift_qualification",
+                                 "works_nights", "special_shifts")
            if item.get(key) not in (None, "")},
     }
 
@@ -253,7 +256,7 @@ def _check_day_cycle(person: dict, cycle) -> None:
         raise AgentError("יש לבחור ל%s קבוצה מתוך %s" % (name, text(cycle.get("name")) or "המחזור"))
 
 
-def validate_first_profile(profile: dict) -> None:
+def validate_first_profile(profile: dict, needs_shifts: bool = True) -> None:
     if not text((profile.get("workplace") or {}).get("name")):
         raise AgentError("יש להזין שם יחידה")
     if not profile.get("employees"):
@@ -265,7 +268,7 @@ def validate_first_profile(profile: dict) -> None:
         for person in profile.get("employees") or []
     ):
         raise AgentError("יש לבחור קבוצת סבב, תלתון, רבעון או חמישון לכל איש צוות מתאים")
-    if not profile.get("shifts"):
+    if needs_shifts and not profile.get("shifts"):
         raise AgentError("יש להוסיף לפחות סוג משמרת אחד")
 
 

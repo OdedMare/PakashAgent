@@ -26,7 +26,7 @@ class _Complexes:
     def describe(self, complex_id):
         return {"teams": [{"id": TEAM, "name": "משמרת א", "active": True}]}
 
-    def require_team(self, complex_id, team_id):
+    def require_team(self, complex_id, team_id, for_duty=False):
         if complex_id == COMPLEX and team_id == TEAM:
             return {"id": TEAM, "name": "משמרת א", "active": True}
         raise NotFoundError("המשמרת לא נמצאה")

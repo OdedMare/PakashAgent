@@ -2011,3 +2011,32 @@ one מכלול, and for the operator to say what each of them may do there.
 other: there is no locking, as there was none between a מכלול and the
 משמרת's own commander (D43). A viewing מכלול sees drafts as well as
 published weeks, as the combined board always has.
+
+## D58 — A soldier's advanced options, and special shifts that need a permission
+
+**Context.** Units asked to record, per soldier, their הכשרת יסוד, their צוות,
+a standing wider than "נחפף/ת", whether they do nights, and who may stand
+the special on-call shifts — without making the soldier's card longer.
+
+**Decision.**
+
+- **One closed drawer per soldier**, "אפשרויות מתקדמות", in setup and in the
+  roster's form. Closed, its line says what is set. רמה מקצועית moved into it
+  for everyone who had it in a drawer before.
+- **הכשרת יסוד and צוות are free text and steer nothing** (`basic_training`,
+  `squad`).
+- **One standing per soldier, not per shift** (`shift_qualification`):
+  מוסמך/ת ונחפף/ת, מוסמך/ת בלבד, לא רלוונטי/ת למשמרת. Both qualified values
+  stand alone and fill a seat; they differ only in what they record.
+  נחפף/ת stays the מעמד it was (`service_type: overlap`, beside a trainer, no
+  seat), and the drawer's list moves the מעמד when it is picked.
+- **Three answers close shifts, in one place** (`bl/soldier_standing.py`, read
+  by `shared.role_qualified`): not relevant closes all of them,
+  `works_nights: false` closes nights by the clock but not an on-call, and a
+  shift marked `requires_permission` is open only to soldiers whose
+  `special_shifts` name it — an empty allowed-shifts list is not a
+  permission. The solver never places against them and an empty seat's note
+  names them. A hand placement is warned, not blocked, like any other
+  ineligible one (D3).
+- **Nothing changes for a roster saved before**: everyone works nights, no
+  shift is special. A change applies to the next build.

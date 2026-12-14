@@ -12,6 +12,7 @@ operator password is compared in constant time.
 import hmac
 from typing import Any, Dict, List
 
+from app.bl import complex_roster
 from app.bl.workspace_service import validate_notes
 from app.common.errors import AgentError, AuthError, ForbiddenError
 
@@ -90,6 +91,9 @@ class AdminService:
         if "notes" in patch:
             fields["notes"] = validate_notes(patch["notes"])
         self._repository.update_team_admin(team_id, fields)
+        if "name" in fields:
+            # An organic team's name stands on the מכלול's schedule (D57).
+            complex_roster.sync_team(self._repository, team_id)
         return self._repository.admin_team(team_id)
 
     def reset_password(self, team_id: str, password: str) -> None:
@@ -120,7 +124,11 @@ class AdminService:
         team = self._repository.get_team(team_id)
         if (confirm_name or "").strip() != team["name"].strip():
             raise AgentError("כדי למחוק יש להקליד את שם הצוות בדיוק")
+        pool = complex_roster.pool_of(self._repository, team_id)
         self._repository.delete_team(team_id)
+        if pool is not None:
+            # Its soldiers leave the מכלול's schedule with it (D57).
+            complex_roster.sync_complex(self._repository, pool["complex_id"])
 
 
 __all__ = ["AdminService"]

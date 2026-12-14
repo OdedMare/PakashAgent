@@ -85,6 +85,21 @@ def runs_on(duty_type: dict, day: datetime.date) -> bool:
     return not days or weekday_key(hebrew_weekday(day)) in days
 
 
+def takes_duties(team: dict) -> bool:
+    """Whether the מכלול may give duties to this team's soldiers: one it
+    edits or an organic one, never its own schedule (D57)."""
+    return team.get("access", "edit") in ("edit", "organic") and not team.get("pool")
+
+
+def refused(duty: dict) -> bool:
+    """A duty the organic team's commander turned down: kept to be read."""
+    return duty.get("status") == "rejected"
+
+
+def waiting(duty: dict) -> bool:
+    return duty.get("status") == "pending"
+
+
 def note(value: Any) -> str:
     clean = text(value)
     if len(clean) > NOTE_LIMIT:

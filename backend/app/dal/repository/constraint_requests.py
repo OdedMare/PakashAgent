@@ -25,6 +25,9 @@ class ConstraintRequestRepository(RepositoryBase):
         end_date: Optional[str] = None,
         before_shift: str = "",
         after_shift: str = "",
+        kind: str = "availability",
+        start_time: str = "",
+        end_time: str = "",
     ) -> dict:
         """Record a submission. Changes nothing about the schedule.
 
@@ -49,16 +52,20 @@ class ConstraintRequestRepository(RepositoryBase):
                 WHERE team_id=%s AND employee=%s AND constraint_date=%s
                   AND shift_name=%s AND status=%s
                   AND COALESCE(end_date, constraint_date)=%s
+                  AND kind=%s AND start_time=%s
             """, (STATUS_WITHDRAWN, team_id, employee, constraint_date,
-                  shift_name or "", STATUS_PENDING, end_date or constraint_date))
+                  shift_name or "", STATUS_PENDING, end_date or constraint_date,
+                  kind, start_time or ""))
             row_id = new_id()
             self._execute("""
                 INSERT INTO constraint_requests (
                     id, team_id, employee, constraint_date, shift_name,
-                    available, reason, status, end_date, before_shift, after_shift
-                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    available, reason, status, end_date, before_shift, after_shift,
+                    kind, start_time, end_time
+                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             """, (row_id, team_id, employee, constraint_date, shift_name or "",
-                  bool(available), reason or "", STATUS_PENDING, end_date, before_shift, after_shift))
+                  bool(available), reason or "", STATUS_PENDING, end_date, before_shift, after_shift,
+                  kind, start_time or "", end_time or ""))
             return self.get_request(row_id, team_id)
 
     def get_request(self, request_id: str, team_id: str) -> dict:

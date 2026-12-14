@@ -55,7 +55,9 @@ export function MyShifts({
     return {
       label: `${shift.weekday} ${shortDate(shift.date)} · ${shift.shift}`,
       onCantMake: () => onCantMake(shift.date, shift.shift),
-      onSwap: assignmentId ? () => onSwap(assignmentId) : undefined,
+      // An organic soldier's shifts are the מכלול's, where swaps are not
+      // offered (D57): they ask for leave and their commander settles it.
+      onSwap: assignmentId && !view.organic_of ? () => onSwap(assignmentId) : undefined,
     };
   };
 

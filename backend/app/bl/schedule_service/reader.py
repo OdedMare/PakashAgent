@@ -3,6 +3,7 @@
 import datetime
 from typing import List, Optional
 
+from app.bl import complex_roster
 from app.bl.audit import shift_stats
 from app.bl.placement import check as check_placement
 from app.bl.schedule_service import rows
@@ -24,6 +25,12 @@ class ScheduleReader:
     def __init__(self, context: ScheduleContext):
         self._context = context
         self._repository = context.repository
+
+    def member_team(self, team_id: str) -> str:
+        """The team whose schedule this team's members stand: its own, or
+        the מכלול's when it is an organic team (D57)."""
+        pool = complex_roster.pool_of(self._repository, team_id)
+        return pool["team_id"] if pool is not None else team_id
 
     def current(self, team_id: str, role: str = "boss") -> Optional[dict]:
         """The period in play, audited, or None when there is none yet.

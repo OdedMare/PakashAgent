@@ -7,6 +7,7 @@ not, and what a freshly created workspace inherits.
 
 from typing import List, Optional
 
+from app.bl import complex_roster
 from app.common.errors import AgentError, ConflictError
 from app.common.sessions import ROLE_BOSS, ROLE_MEMBER
 
@@ -77,8 +78,18 @@ class WorkspaceService:
         view = _public(team, role=role, include_token=(role == ROLE_BOSS))
         view["profile_revision"] = self._repository.team_profile_revision(team_id)
         profile = self._repository.team_profile(team_id)
-        view["profile"] = (profile if role == ROLE_BOSS or not profile
-                           else {"shifts": profile.get("shifts", [])})
+        # An organic team's members stand the מכלול's shifts (D57).
+        organic = complex_roster.pool_of(self._repository, team_id)
+        if role == ROLE_BOSS or not profile:
+            view["profile"] = profile
+        else:
+            stood = profile if organic is None else (
+                self._repository.team_profile(organic["team_id"]) or {})
+            view["profile"] = {"shifts": stood.get("shifts", [])}
+        view["organic_of"] = organic and {
+            "id": organic["complex_id"], "name": organic["complex_name"]}
+        if role == ROLE_BOSS:
+            view["organic_teams"] = complex_roster.organic_teams(profile)
         # The מכלולים, for a boss only (D43): a member has no use for them.
         # A team may be in several (D56); `complex` is the one whose
         # commander is inside right now, if any.

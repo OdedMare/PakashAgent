@@ -199,6 +199,64 @@ ALTER TABLE complex_duties
 
 COMMIT;
 
+-- A third kind of link (D57): `organic`. The team holds its people, their
+-- leave and their duties under its own commander; its soldiers stand the
+-- shifts of the מכלול's own schedule.
+ALTER TABLE complex_teams DROP CONSTRAINT IF EXISTS complex_teams_access_check;
+ALTER TABLE complex_teams ADD CONSTRAINT complex_teams_access_check
+    CHECK (access IN ('edit', 'view', 'organic'));
+
+COMMIT;
+
+-- One מכלול schedules an organic team's soldiers: two would each place the
+-- same person with neither seeing the other.
+CREATE UNIQUE INDEX IF NOT EXISTS complex_teams_one_organic
+    ON complex_teams (team_id) WHERE access = 'organic';
+
+COMMIT;
+
+-- The מכלול's own schedule is a team too, so the board, the solver, the
+-- audit and the agent serve it unchanged. `pool_of` names its מכלול and
+-- goes with it; every picker of teams leaves such a row out.
+ALTER TABLE teams ADD COLUMN IF NOT EXISTS pool_of TEXT
+    REFERENCES complexes(id) ON DELETE CASCADE;
+
+COMMIT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS teams_one_pool
+    ON teams (pool_of) WHERE pool_of IS NOT NULL;
+
+COMMIT;
+
+-- Who each name on a מכלול's schedule is: the soldier's own team and the
+-- name that team knows them by. The two names differ only when two organic
+-- teams each have a דנה.
+CREATE TABLE IF NOT EXISTS complex_people (
+    pool_team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    employee TEXT NOT NULL,
+    PRIMARY KEY (pool_team_id, name),
+    UNIQUE (pool_team_id, team_id, employee)
+);
+
+COMMIT;
+
+CREATE INDEX IF NOT EXISTS complex_people_team_idx
+    ON complex_people (team_id, employee);
+
+COMMIT;
+
+-- A duty given to an organic team's soldier waits for that team's
+-- commander. Until approved it blocks nothing and counts as nobody's load;
+-- it does hold its seat, so the same seat is not offered twice.
+ALTER TABLE complex_duties
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'
+        CHECK (status IN ('pending', 'approved', 'rejected')),
+    ADD COLUMN IF NOT EXISTS decided_reason TEXT NOT NULL DEFAULT '';
+
+COMMIT;
+
 """
 
 # Once per database: whoever had been taken out of the roster (an

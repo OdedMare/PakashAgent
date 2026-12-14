@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 
 from app.bl.rotation import day_cycles
+from app.bl.rotation.home import home_profile
 from app.bl.shared import parse_date
 from app.bl.audit.values import minutes
 
@@ -80,7 +81,7 @@ def compile_rule(row, profile):
     if arrive and minutes(shifts[shift]["start_time"]) >= 12 * 60:
         return None
     applicable = [p for p in people if not target or p.get("name") == target]
-    if not applicable or not all(day_cycles.day_cycle(profile, p.get("exit_pattern")) and
+    if not applicable or not all(day_cycles.day_cycle(home_profile(profile, p), p.get("exit_pattern")) and
                                  p.get("rotation_group") for p in applicable):
         return None
     return ShiftRule("departure" if leave else "return", shift, text, hard, person=target)
@@ -126,7 +127,7 @@ def forbidden_groups(rule, slots, profile, person):
                 if all(key in slots for key in yesterday):
                     yield yesterday
         else:
-            cycle = day_cycles.day_cycle(profile, person.get("exit_pattern"))
+            cycle = day_cycles.day_cycle(home_profile(profile, person), person.get("exit_pattern"))
             when = minutes(slot.get("start_time"))
             if cycle is None or when is None:
                 continue

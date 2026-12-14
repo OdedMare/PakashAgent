@@ -10,6 +10,7 @@ import { cycleOf, cyclePattern, isDayCycle } from "@/lib/dayCycles";
 import type { DayCycle } from "@/types";
 
 import { ExitPatternFields } from "./ExitPatternFields";
+import { advancedFields } from "./SoldierAdvanced";
 import { LoadWeightSelect, STATUS_LABELS, ShiftLevelSelect, SoldierFields, daysCapOf, loadWeightOf, loadWeightValue, statusFields, statusOf } from "./SoldierFields";
 import {
   EXIT_PATTERN_LABELS,
@@ -27,11 +28,14 @@ export function EmployeeForm({
   shiftNames,
   defaultExitPattern,
   dayCycles = [],
+  specialShifts = [],
   onCancel,
   onSubmit,
 }: {
   initial?: Record<string, unknown>;
   shiftNames: string[];
+  /** The shifts that need a permission (`specialShiftNames`). */
+  specialShifts?: string[];
   defaultExitPattern: "round" | "triplet";
   dayCycles?: DayCycle[];
   onCancel: () => void;
@@ -55,6 +59,13 @@ export function EmployeeForm({
   // מעמד: the service type and, for a standard soldier, the rank, as one choice.
   const [status, setStatus] = useState(statusOf(text(initial?.service_type), text(initial?.rank_group)));
   const [countsTowardStaffing, setCountsTowardStaffing] = useState(initial?.counts_toward_staffing !== false);
+  const [advanced, setAdvanced] = useState(() => advancedFields(initial));
+  const chooseStatus = (next: string) => {
+    setStatus(next);
+    // A נחפף/ת fills no seat; whoever stops being one does again.
+    if (next === "overlap") setCountsTowardStaffing(false);
+    else if (status === "overlap") setCountsTowardStaffing(true);
+  };
   const [isShiftManager, setIsShiftManager] = useState(Boolean(initial?.is_shift_manager));
   const [canTrain, setCanTrain] = useState(Boolean(initial?.can_train));
   const [notes, setNotes] = useState(rawText(initial?.notes));
@@ -87,7 +98,7 @@ export function EmployeeForm({
     <form className="constraint-form profile-form" onSubmit={(event) => {
       event.preventDefault();
       if (!name.trim()) return;
-      onSubmit({ ...exitFields, name: name.trim(), role: role.trim(), eligible_shifts: eligible, exit_pattern: exitPattern, rotation_group: rotationGroup, ...statusFields(status), counts_toward_staffing: countsTowardStaffing, is_shift_manager: isShiftManager, can_train: canTrain, notes: notes.trim(), competence, reserve_days_per_week: daysCapOf(status, reserveDays), reserve_min_days: reserveMinDays, reserve_consecutive: reserveConsecutive, reserve_call: reserveCall, recurring_constraints: recurring, min_weekly_shifts: minShifts, max_weekly_shifts: maxShifts });
+      onSubmit({ ...exitFields, ...advanced, name: name.trim(), role: role.trim(), eligible_shifts: eligible, exit_pattern: exitPattern, rotation_group: rotationGroup, ...statusFields(status), counts_toward_staffing: countsTowardStaffing, is_shift_manager: isShiftManager, can_train: canTrain, notes: notes.trim(), competence, reserve_days_per_week: daysCapOf(status, reserveDays), reserve_min_days: reserveMinDays, reserve_consecutive: reserveConsecutive, reserve_call: reserveCall, recurring_constraints: recurring, min_weekly_shifts: minShifts, max_weekly_shifts: maxShifts });
     }}>
       <label>
         <span>שם *</span>
@@ -108,10 +119,7 @@ export function EmployeeForm({
           {isDayCycle(exitPattern) && !cycleOf(dayCycles, exitPattern) ? <option value={exitPattern}>מחזור שהוסר</option> : null}
         </select></label>
         {groups.length ? <label><span>קבוצה</span><select value={rotationGroup} onChange={(event) => setRotationGroup(event.target.value)}>{groups.map((group) => <option key={group}>{group}</option>)}</select></label> : null}
-        <label><span>מעמד</span><select value={status} onChange={(event) => {
-          setStatus(event.target.value);
-          if (event.target.value === "overlap") setCountsTowardStaffing(false);
-        }}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label><span>מעמד</span><select value={status} onChange={(event) => chooseStatus(event.target.value)}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       <ExitPatternFields pattern={exitPattern} person={exitFields} onChange={(field, value) => setExitFields((current) => ({ ...current, [field]: value }))} />
       <SoldierFields
@@ -125,6 +133,10 @@ export function EmployeeForm({
         onBlockedDays={(days) => setRecurring((current) => withBlockedDays(current, days))}
         minShifts={minShifts}
         maxShifts={maxShifts}
+        person={advanced}
+        specialShifts={specialShifts}
+        onStatus={chooseStatus}
+        onAdvanced={(field, value) => setAdvanced((current) => ({ ...current, [field]: value }))}
         onChange={(field, value) => {
           if (field === "min_weekly_shifts") setMinShifts(typeof value === "number" ? value : null);
           else if (field === "max_weekly_shifts") setMaxShifts(typeof value === "number" ? value : null);
@@ -175,6 +187,7 @@ export function ShiftForm({
   const [shiftType, setShiftType] = useState(text(initial?.shift_type) || (onCall ? "on_call" : "regular"));
   const [purpose, setPurpose] = useState(text(initial?.purpose));
   const [requiresManager, setRequiresManager] = useState(Boolean(initial?.requires_shift_manager));
+  const [special, setSpecial] = useState(initial?.requires_permission === true);
   const [minLevel, setMinLevel] = useState(text(initial?.min_competence));
   const [loadWeight, setLoadWeight] = useState(loadWeightValue(initial?.load_weight));
   const [startsOn, setStartsOn] = useState(text(initial?.starts_on));
@@ -190,6 +203,7 @@ export function ShiftForm({
         name: name.trim(), start_time: start, end_time: end,
         headcount, shift_type: shiftType, is_on_call: shiftType === "on_call", purpose,
         requires_shift_manager: requiresManager,
+        requires_permission: special,
         min_competence: minLevel,
         load_weight: loadWeightOf(loadWeight),
         starts_on: temporary ? startsOn : "",
@@ -223,6 +237,7 @@ export function ShiftForm({
         <small>כמה משמרת כזו נחשבת באיזון העומס בין החיילים. מי שעשה משמרות כבדות יקבל פחות משמרות.</small>
       </label>
       <label className="profile-check"><input type="checkbox" checked={requiresManager} onChange={(event) => setRequiresManager(event.target.checked)} /><span>נדרש/ת מפקד/ת משמרת מוסמך/ת</span></label>
+      <label className="profile-check"><input type="checkbox" checked={special} onChange={(event) => setSpecial(event.target.checked)} /><span>משמרת מיוחדת — רק למי שיש הרשאה</span></label>
       <label className="profile-check"><input type="checkbox" checked={temporary} onChange={(event) => setTemporary(event.target.checked)} /><span>משמרת זמנית</span></label>
       {temporary ? (
         <fieldset className="profile-time-card">

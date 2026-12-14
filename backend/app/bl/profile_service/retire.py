@@ -53,6 +53,8 @@ def _forget_shift(person: dict, name: str) -> bool:
         )
         if not person["eligible_shifts"]:
             return True
+    if isinstance(person.get("special_shifts"), list):
+        person["special_shifts"] = [item for item in person["special_shifts"] if item != name]
     person["recurring_constraints"] = _without_shift(
         person.get("recurring_constraints") or [], name
     )

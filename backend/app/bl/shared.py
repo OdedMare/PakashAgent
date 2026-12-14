@@ -99,6 +99,15 @@ def allowed_roles(shift: Optional[dict]) -> list[str]:
     return [text(role) for role in rows if text(role)] if isinstance(rows, list) else []
 
 
+def team_qualified(person: dict, shift: Optional[dict]) -> bool:
+    """Whether the person's organic team may stand this shift of the מכלול
+    (D57). Naming no team restricts nobody. There is no exception for a
+    נחפף/ת: they learn their own team's trade."""
+    rows = (shift or {}).get("allowed_teams") if isinstance(shift, dict) else None
+    allowed = {text(row) for row in rows if text(row)} if isinstance(rows, list) else set()
+    return not allowed or text((person or {}).get("home_team")) in allowed
+
+
 def role_qualified(person: dict, shift: Optional[dict],
                    declared: Optional[list] = None, shadow: bool = False) -> bool:
     """Whether the person's role lets them work this shift at all.
@@ -112,12 +121,26 @@ def role_qualified(person: dict, shift: Optional[dict],
     "נחפף" being the usual case -- may stand any shift, beside a trainer
     who is qualified for it (`solver.rules._shadows`). Without this they
     could never be placed anywhere.
+
+    The soldier's advanced options are asked first, and bind a נחפף/ת too:
+    no shifts at all, no nights, or a special shift they were not cleared
+    for (`soldier_standing.barred`, D58).
     """
+    # Late: the audit package it reads the clock from imports this module.
+    from app.bl.soldier_standing import barred
+
+    if barred(person, shift):
+        return False
+    return _trade_fits(person, shift) or (
+        shadow and declared is not None and team_qualified(person, shift)
+        and not any(_trade_fits(person, row) for row in declared))
+
+
+def _trade_fits(person: dict, shift: Optional[dict]) -> bool:
+    """The person's team and role, against what the shift asks for."""
     allowed = allowed_roles(shift)
-    if not allowed or person_roles(person) & set(allowed):
-        return True
-    return shadow and declared is not None and not any(
-        role_qualified(person, row) for row in declared)
+    return team_qualified(person, shift) and (
+        not allowed or bool(person_roles(person) & set(allowed)))
 
 
 def warning_key(warning: dict) -> tuple:

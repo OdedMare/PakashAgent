@@ -69,5 +69,9 @@ const ACTION_LABELS: Record<string, string> = {
   constraint: "אילוץ",
   complex_duty: "תורנות מכלול",
   complex_duty_cancelled: "תורנות מכלול בוטלה",
+  complex_duty_requested: "המכלול ביקש תורנות",
+  complex_duty_accepted: "תורנות מכלול אושרה",
+  complex_duty_refused: "תורנות מכלול נדחתה",
+  complex_duty_request_approved: "תורנות מכלול אושרה",
   renamed: "שינוי שם",
 };

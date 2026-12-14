@@ -114,7 +114,7 @@ def _person(row: dict, people: Dict[str, str], shifts: Dict[str, str], gone: set
     if isinstance(row.get("trainers"), list):
         row["trainers"] = [people.get(text(name), name) for name in row["trainers"]
                            if text(name) not in gone]
-    for key in ("eligible_shifts", "archived_eligible_shifts"):
+    for key in ("eligible_shifts", "archived_eligible_shifts", "special_shifts"):
         if isinstance(row.get(key), list):
             row[key] = [shifts.get(text(name), name) for name in row[key]]
     if isinstance(row.get("recurring_constraints"), list):

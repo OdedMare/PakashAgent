@@ -71,6 +71,9 @@ class PersonalRoutes:
                 end_date=request.end_date,
                 before_shift=request.before_shift,
                 after_shift=request.after_shift,
+                kind=request.kind,
+                start_time=request.start_time,
+                end_time=request.end_time,
             )
             notify(session["team_id"], REQUESTS)
             return row

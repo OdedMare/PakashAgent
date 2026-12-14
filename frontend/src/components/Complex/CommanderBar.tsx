@@ -9,11 +9,14 @@ import { ArrowRight, Network } from "lucide-react";
 export function CommanderBar({
   complexName,
   teamName,
+  shared = false,
   busy,
   onBack,
 }: {
   complexName: string;
   teamName: string;
+  /** The מכלול's own schedule (D57): it has no commander but this one. */
+  shared?: boolean;
   busy: boolean;
   onBack: () => void;
 }) {
@@ -22,7 +25,7 @@ export function CommanderBar({
       <Network size={15} aria-hidden="true" />
       <span>
         <strong>מפקד מכלול {complexName}</strong> · בתוך <strong>{teamName}</strong>
-        <span className="cmd-bar-note"> · כל שינוי נשלח למפקד המשמרת</span>
+        <span className="cmd-bar-note"> · {shared ? "הסידור המשותף" : "כל שינוי נשלח למפקד המשמרת"}</span>
       </span>
       <button type="button" className="ghost-button" onClick={onBack} disabled={busy}>
         <ArrowRight size={14} /> חזרה ללוח המכלול

@@ -6,8 +6,10 @@ from app.dal.repository.identities import IdentityRepository
 from app.dal.repository.identity_changes import IdentityChangeRepository
 from app.dal.repository.chat import ChatRepository
 from app.dal.repository.change_plans import ChangePlanRepository
+from app.dal.repository.commander_notices import CommanderNoticeRepository
 from app.dal.repository.complexes import ComplexRepository
 from app.dal.repository.complex_duties import ComplexDutyRepository
+from app.dal.repository.complex_pool import ComplexPoolRepository
 from app.dal.repository.compiled_sources import CompiledSourcesRepository
 from app.dal.repository.deployment import DeploymentRepository
 from app.dal.repository.jobs import JobsRepository
@@ -26,7 +28,8 @@ class Repository(
     ChatRepository, AdminRepository, JobsRepository,
     ChangePlanRepository,
     CompiledSourcesRepository, ThrottleRepository, DeploymentRepository,
-    ComplexRepository, ComplexDutyRepository, IdentityChangeRepository,
+    ComplexRepository, ComplexDutyRepository, ComplexPoolRepository,
+    CommanderNoticeRepository, IdentityChangeRepository,
 ):
     """One repository object composed of the per-concern mixins.
 

@@ -6,7 +6,9 @@ import { useState } from "react";
 import { RequestCalendar } from "./RequestCalendar";
 import { adjacentDateLabel, requestPeriodLabel } from "../dateFormat";
 import { DateInput } from "@/components/DateInput";
-import type { ConstraintRequestPeriod, ConstraintRequestRow } from "@/types";
+import { TimeInput } from "@/components/TimeInput";
+import { requestKindLabel } from "@/lib/requests";
+import type { ConstraintRequestKind, ConstraintRequestPeriod, ConstraintRequestRow } from "@/types";
 
 /** Ask not to be scheduled — and see what happened to previous asks.
  *
@@ -19,7 +21,11 @@ import type { ConstraintRequestPeriod, ConstraintRequestRow } from "@/types";
  *  introduce.
  *
  *  Shift is optional: empty means the whole day, read exactly as
- *  `availability.shift_name` is. */
+ *  `availability.shift_name` is.
+ *
+ *  **A task (מטלה) is the same request with hours** (D57): a course, a
+ *  guard duty, an errand. It needs its hours and what it is, and once
+ *  approved it blocks exactly those hours. */
 export function ConstraintForm({
   id,
   initial,
@@ -37,6 +43,9 @@ export function ConstraintForm({
   onSubmit: (body: ConstraintRequestPeriod & {
     shift_name?: string;
     available?: boolean;
+    kind?: ConstraintRequestKind;
+    start_time?: string;
+    end_time?: string;
     reason?: string;
   }) => Promise<boolean>;
   onWithdraw: (requestId: string) => void;
@@ -50,17 +59,23 @@ export function ConstraintForm({
   // "I can work this" is the rarer case but a real one, and a manager wants
   // it: an offer to cover is information the schedule can use.
   const [available, setAvailable] = useState(false);
+  const [kind, setKind] = useState<ConstraintRequestKind>("availability");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const task = kind === "duty";
+  const ready = Boolean(date) && (!task || Boolean(startTime && endTime && reason.trim()));
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!date) return;
+    if (!ready) return;
     const sent = await onSubmit({
       constraint_date: date,
       end_date: end || date,
-      before_shift: available ? "" : before,
-      after_shift: available ? "" : after,
-      shift_name: shift,
-      available,
+      before_shift: available || task ? "" : before,
+      after_shift: available || task ? "" : after,
+      shift_name: task ? "" : shift,
+      available: !task && available,
+      ...(task ? { kind, start_time: startTime, end_time: endTime } : {}),
       reason,
     });
     if (sent) {
@@ -71,13 +86,15 @@ export function ConstraintForm({
       setShift("");
       setReason("");
       setAvailable(false);
+      setStartTime("");
+      setEndTime("");
     }
   };
 
   return (
     <section id={id} className="employee-panel">
       <h2>
-        <CalendarPlus size={15} /> בקשת אילוץ
+        <CalendarPlus size={15} /> בקשת חופש או מטלה
       </h2>
       <p className="employee-note">
         רק אתם ומנהל הצוות רואים את הבקשה ואת הסיבה שכתבתם. עד שהמנהל יאשר אותה היא לא משנה את הסידור.
@@ -86,6 +103,13 @@ export function ConstraintForm({
       <RequestCalendar start={date} end={end} disabled={busy}
         onSelect={(first, last) => { setDate(first); setEnd(last); }} />
       <form className="employee-constraint-form" onSubmit={submit}>
+        <label htmlFor="constraint-kind">סוג הבקשה</label>
+        <select id="constraint-kind" value={kind} disabled={busy}
+          onChange={(event) => setKind(event.target.value as ConstraintRequestKind)}>
+          <option value="availability">חופש או אילוץ</option>
+          <option value="duty">מטלה בשעות מסוימות</option>
+        </select>
+
         <label htmlFor="constraint-date">תאריך התחלה</label>
         <DateInput
           id="constraint-date"
@@ -99,6 +123,19 @@ export function ConstraintForm({
         <input id="constraint-end" type="date" min={date} value={end} disabled={busy}
           onChange={(event) => setEnd(event.target.value)} />
 
+        {task ? (
+          <div className="request-hours">
+            <label>
+              <span>משעה</span>
+              <TimeInput value={startTime} onChange={setStartTime} />
+            </label>
+            <label>
+              <span>עד שעה</span>
+              <TimeInput value={endTime} onChange={setEndTime} />
+            </label>
+            <small>סיום מוקדם משעת ההתחלה נחשב למטלה שחוצה חצות.</small>
+          </div>
+        ) : (<>
         <label htmlFor="constraint-shift">משמרת</label>
         <select
           id="constraint-shift"
@@ -114,18 +151,19 @@ export function ConstraintForm({
             </option>
           ))}
         </select>
+        </>)}
 
-        <label htmlFor="constraint-reason">סיבה</label>
+        <label htmlFor="constraint-reason">{task ? "מה המטלה" : "סיבה"}</label>
         <textarea
           id="constraint-reason"
           value={reason}
           rows={2}
-          placeholder="למשל: אירוע משפחתי, בחינה"
+          placeholder={task ? "למשל: השתלמות, ליווי, תורנות רס״פ" : "למשל: אירוע משפחתי, בחינה"}
           onChange={(event) => setReason(event.target.value)}
           disabled={busy}
         />
 
-        <label className="constraint-toggle">
+        {task ? null : <label className="constraint-toggle">
           <input
             type="checkbox"
             checked={available}
@@ -133,9 +171,9 @@ export function ConstraintForm({
             disabled={busy}
           />
           <span>אני דווקא כן יכול/ה לעבוד אז</span>
-        </label>
+        </label>}
 
-        {!available && shiftNames.length > 0 && [
+        {!task && !available && shiftNames.length > 0 && [
           { label: "חסימת משמרת ביום שלפני התקופה", day: adjacentDateLabel(date, -1), value: before, change: setBefore },
           { label: "חסימת משמרת ביום שאחרי התקופה", day: adjacentDateLabel(end || date, 1), value: after, change: setAfter },
         ].map(({ label, day, value, change }) => (
@@ -146,7 +184,7 @@ export function ConstraintForm({
             </select>
           </label>
         ))}
-        <button type="submit" disabled={!date || busy}>
+        <button type="submit" disabled={!ready || busy}>
           שליחה לאישור
         </button>
       </form>
@@ -160,7 +198,7 @@ export function ConstraintForm({
                 <div className="request-head">
                   <StatusBadge status={row.status} />
                   <span className="request-date">
-                    {requestPeriodLabel(row)}
+                    {requestKindLabel(row)}{requestPeriodLabel(row)}
                   </span>
                 </div>
                 {row.reason ? (

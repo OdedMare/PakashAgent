@@ -2,28 +2,35 @@
 
 import { AlertTriangle, Eye, LayoutGrid, LogIn, UserMinus, Users } from "lucide-react";
 
+import type { ComplexTeam } from "@/types";
+
 import { figuresOf, NO_FOCUS, shiftsOf, type Unit } from "./figures";
 
 /** "המשמרות": one card per משמרת of the מכלול with how its span on screen
  *  stands — coverage, open seats, warnings, whether it is published — and
- *  the two ways on: focus the board on it, or enter it to manage. */
+ *  the two ways on: focus the board on it, or enter it to manage. The
+ *  organic teams (D57) follow in their own list: their people stand on the
+ *  מכלול's schedule, and their commander alone keeps the team itself. */
 export function UnitsView({
   units,
+  organic,
   days,
   busy,
   onEnter,
   onOpen,
 }: {
   units: Unit[];
+  organic: ComplexTeam[];
   days: string[];
   busy: boolean;
   onEnter: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
-  if (units.length === 0) {
+  if (units.length === 0 && organic.length === 0) {
     return <p className="cmd-empty">עדיין לא שויכו משמרות למכלול. צוות משמרות זהב משייך אותן.</p>;
   }
   return (
+    <>
     <ul className="cmd-units" aria-label="משמרות המכלול">
       {units.map((unit) => {
         const figures = figuresOf([unit], days, { ...NO_FOCUS, unit: unit.id });
@@ -82,5 +89,24 @@ export function UnitsView({
         );
       })}
     </ul>
+    {organic.length ? (
+      <section className="cmd-organic" aria-labelledby="cmd-organic-title">
+        <h2 id="cmd-organic-title">צוותים אורגניים</h2>
+        <p>החיילים משובצים בסידור המכלול. כוח האדם, החופשים והמטלות אצל מפקד הצוות, וחופש שאושר שם חוסם כאן מיד.</p>
+        <ul>
+          {organic.map((team) => (
+            <li key={team.id}>
+              <Users size={15} aria-hidden="true" />
+              <strong>{team.name}</strong>
+              <span>
+                {team.employees ? `${team.employees} חיילים` : "מפקד הצוות עוד לא הזין חיילים"}
+                {team.active ? "" : " · הושבת"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null}
+    </>
   );
 }

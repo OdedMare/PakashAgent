@@ -2581,6 +2581,18 @@
   cursor: pointer;
 }
 .soldier-advanced[open] > summary { color: var(--text); }
+.soldier-advanced > summary { gap: 0.6rem; flex-wrap: wrap; }
+.soldier-advanced > summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-15%) rotate(45deg);
+}
+.soldier-advanced[open] > summary::before { transform: translateY(15%) rotate(225deg); }
+.soldier-advanced > summary > small { font-size: 0.74rem; overflow-wrap: anywhere; }
+.soldier-advanced:not([open]) { padding-block: 0; }
 .soldier-grid {
   display: grid;
   /* auto-fill, not auto-fit: a card with one or two fields (הצ״ח, אע״צ, a

@@ -68,7 +68,7 @@ llm = OpenAIJsonClient(store)
 # Inert with no URL saved: every read then goes to PostgreSQL. Every write
 # this process commits retires its team's cached reads.
 redis_hub = RedisHub(store)
-read_cache = ReadCache(redis_hub, store)
+read_cache = ReadCache(redis_hub, store, uncached=repository.is_complex_pool)
 write_marks.on_written(read_cache.written)
 workspace_service = WorkspaceService(repository)
 # Handed the settings store, not just the repository: the solver's time limit

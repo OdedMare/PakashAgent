@@ -5,6 +5,7 @@ import datetime
 from typing import Any, List, Optional
 
 from app.bl.profile_service.validation import text, text_list
+from app.bl.soldier_standing import QUALIFICATIONS
 from app.common.errors import AgentError
 
 
@@ -81,6 +82,23 @@ def person_fields(row: dict) -> dict:
     return fields
 
 
+def advanced_fields(row: dict, service_type: str) -> dict:
+    """A soldier's advanced options (D58). הכשרת יסוד and צוות are kept as
+    typed and steer nothing; the rest is read by `soldier_standing.barred`.
+    A נחפף/ת is still learning, so they hold no qualification."""
+    standing = text(row.get("shift_qualification"))
+    if standing and standing not in QUALIFICATIONS:
+        raise AgentError("ההסמכה למשמרת אינה תקינה (מוסמך ונחפף, מוסמך בלבד או לא רלוונטי)")
+    return {
+        "basic_training": text(row.get("basic_training"))[:120],
+        "squad": text(row.get("squad"))[:120],
+        "shift_qualification": "" if service_type == "overlap" else standing,
+        # Anything but an explicit false works nights.
+        "works_nights": row.get("works_nights") is not False,
+        "special_shifts": list(dict.fromkeys(text_list(row.get("special_shifts") or []))),
+    }
+
+
 def qualifications(value: Any) -> List[dict]:
     if not isinstance(value, list):
         raise AgentError("רשימת הכשירויות אינה תקינה")
@@ -106,4 +124,4 @@ def _date(value: Any) -> str:
         raise AgentError("תאריך הפעילות האחרונה של כשירות חייב להיות בפורמט YYYY-MM-DD")
 
 
-__all__ = ["PERSON_LIMITS", "person_fields", "qualifications", "unit_policy"]
+__all__ = ["PERSON_LIMITS", "advanced_fields", "person_fields", "qualifications", "unit_policy"]

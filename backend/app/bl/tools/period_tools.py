@@ -5,6 +5,7 @@ from typing import List
 
 from app.bl import rotation
 from app.bl.audit import fairness
+from app.bl.complex_roster import organic_teams
 from app.bl.shared import allowed_roles
 from app.bl.tools.reads import ToolReads, hours_for
 from app.bl.tools.roster import find_person
@@ -22,6 +23,17 @@ class Tool:
         self._reads = reads
 
 
+def _team_of(units: dict, person: dict) -> dict:
+    """On a מכלול's schedule, the organic team a soldier belongs to (D57)."""
+    return {"team": units.get(text(person.get("home_team")), "")} if units else {}
+
+
+def _teams_for(units: dict, shift: dict) -> dict:
+    """And the teams qualified for a shift; empty means every one."""
+    return {"allowed_teams": [units[key] for key in shift.get("allowed_teams") or []
+                              if key in units]} if units else {}
+
+
 class TeamOverview(Tool):
     """The declared team and shift vocabulary, without schedule rows."""
 
@@ -32,9 +44,10 @@ class TeamOverview(Tool):
                 "found": False, "reason": "לא הוגדרו עדיין פרטי צוות",
                 "employees": [], "shifts": [],
             }
+        units = {row["id"]: row["name"] for row in organic_teams(profile) or []}
         people = [
             {"name": text(row.get("name")), "role": text(row.get("role")),
-             "eligible_shifts": eligible(row)}
+             "eligible_shifts": eligible(row), **_team_of(units, row)}
             for row in employees(profile) if text(row.get("name"))
         ]
         declared = [
@@ -42,7 +55,7 @@ class TeamOverview(Tool):
              "start_time": text(row.get("start_time")),
              "end_time": text(row.get("end_time")),
              "is_on_call": bool(row.get("is_on_call")),
-             "allowed_roles": allowed_roles(row)}
+             "allowed_roles": allowed_roles(row), **_teams_for(units, row)}
             for row in shifts(profile) if text(row.get("name"))
         ]
         return {

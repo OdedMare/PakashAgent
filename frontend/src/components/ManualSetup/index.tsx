@@ -24,7 +24,8 @@ import { TimeInput } from "@/components/TimeInput";
 import { HelpButton, useGuideSurface } from "@/components/Guide";
 import { deleteShiftType, previewDeparture, updateProfile } from "@/services/api";
 import { blockedDaysOf, withBlockedDays } from "@/lib/blockedDays";
-import { cyclePattern, isDayCycle } from "@/lib/dayCycles";
+import { cyclePattern, isDayCycle, rosterDayCycles } from "@/lib/dayCycles";
+import { advancedSummary, specialShiftNames } from "@/components/Management/SoldierAdvanced";
 import { LoadWeightSelect, STATUS_LABELS, ShiftLevelSelect, SoldierFields, daysCapOf, loadWeightOf, loadWeightValue, shiftCount, statusFields, statusOf } from "@/components/Management/SoldierFields";
 import { ExitPatternFields } from "@/components/Management/ExitPatternFields";
 import type { UnitPolicy } from "@/services/api";
@@ -39,6 +40,7 @@ import { RosterView } from "./RosterView";
 import { everyShiftMarked, narrowerThanAll } from "./rosterGroups";
 import type { RosterPerson } from "./rosterGroups";
 import type { Cycle } from "./RotationSetup";
+import { PoolSoldier, QualifiedTeams } from "./PoolFields";
 import { PersonStandard } from "./UnitStandard";
 import { useCollapsed } from "./useCollapsed";
 import { useQualification } from "./useQualification";
@@ -225,32 +227,45 @@ export function ManualSetup({
     () => new Set(employees.map((person) => exitPattern(person, rotationMode)).filter(isDayCycle).map((pattern) => pattern.slice("cycle:".length))),
     [employees, rotationMode],
   );
+  const specialShifts = specialShiftNames(shifts);
+  const setPersonStatus = (index: number, status: string) => {
+    const fields = statusFields(status);
+    edit(setEmployees, index, "service_type", fields.service_type);
+    edit(setEmployees, index, "rank_group", fields.rank_group);
+    edit(setEmployees, index, "counts_toward_staffing", status !== "overlap");
+  };
   const groupsOf = (pattern: string) => rotationGroups(pattern, dayCycles);
+  // For naming only: on a מכלול's schedule the cycles are the teams' own.
+  const namedCycles = useMemo(
+    () => (workspace.profile?.home_units ? rosterDayCycles(workspace.profile) : dayCycles),
+    [workspace.profile, dayCycles],
+  );
   const rosterPeople = useMemo<RosterPerson[]>(() => employees.map((person) => {
     const pattern = exitPattern(person, rotationMode);
-    const groups = rotationGroups(pattern, dayCycles);
+    const groups = rotationGroups(pattern, namedCycles);
     const group = groups.includes(text(person.rotation_group)) ? text(person.rotation_group) : groups[0] ?? "";
     return {
       service: statusOf(text(person.service_type), text(person.rank_group)),
       counts: person.counts_toward_staffing !== false,
       shifts: strings(person.eligible_shifts),
       exitKey: `${pattern}|${group}`,
-      exitLabel: [patternLabel(pattern, dayCycles), group && `קבוצה ${group}`].filter(Boolean).join(" · "),
+      exitLabel: [patternLabel(pattern, namedCycles), group && `קבוצה ${group}`].filter(Boolean).join(" · "),
       searchText: text(person.name) ? [
         text(person.name),
         text(person.role),
         text(person.competence),
         STATUS_LABELS[statusOf(text(person.service_type), text(person.rank_group))] ?? "",
-        patternLabel(pattern, dayCycles),
+        patternLabel(pattern, namedCycles),
         group && `קבוצה ${group}`,
         ...strings(person.eligible_shifts),
         ...rows(person.qualifications).map((row) => text(row.role)),
         person.is_shift_manager ? "מפקד משמרת" : "",
         person.can_train ? "חופף" : "",
         text(person.notes),
+        advancedSummary(person),
       ].join(" ") : "",
     };
-  }), [employees, rotationMode, dayCycles]);
+  }), [employees, rotationMode, namedCycles]);
   const namedShifts = shifts.map((shift) => text(shift.name)).filter(Boolean);
   const allShiftsFolded = namedShifts.length > 0 && namedShifts.every((key) => foldedShifts.has(key));
   const toggleShiftFold = (key: string) => setFoldedShifts((current) => {
@@ -328,7 +343,11 @@ export function ManualSetup({
   // group א closing the coming weekend.
   const [defaultAnchor] = useState(() => comingSaturday());
   const anchorOf = (pattern: Cycle) => anchors[pattern] || (availableExitPatterns.has(pattern) ? defaultAnchor : "");
-  const ready = Boolean(unitName.trim() && employees.some(named) && shifts.some(named));
+  // An organic team's shifts are its מכלול's (D57), and that schedule's
+  // people come from the organic teams: each setup asks only for its half.
+  const pool = workspace.organic_teams ?? null;
+  const organic = workspace.organic_of ?? null;
+  const ready = Boolean(unitName.trim() && (pool || employees.some(named)) && (organic || shifts.some(named)));
   // Every anchor is saved as group א's weekend; the server derives the other
   // groups' turns from it. The old pair stays readable by older deployments
   // while the two cycles keep independent anchors.
@@ -374,7 +393,7 @@ export function ManualSetup({
       : shift));
     if (!free || !from || from === to) return;
     const swap = (names: unknown) => strings(names).map((name) => name === from ? to : name);
-    setEmployees((current) => current.map((person) => ({ ...person, eligible_shifts: swap(person.eligible_shifts) })));
+    setEmployees((current) => current.map((person) => ({ ...person, eligible_shifts: swap(person.eligible_shifts), special_shifts: swap(person.special_shifts) })));
     setRotationPresence((current) => current.map((rule) => ({ ...rule, shifts: swap(rule.shifts) })));
     setRotationAUnavailability((current) => current.map((rule) => ({ ...rule, shifts: swap(rule.shifts) })));
   };
@@ -416,7 +435,13 @@ export function ManualSetup({
             reason: text(rule.reason),
           })),
         },
-        employees: employees.filter(named).map(({ [SAVED]: _saved, ...person }) => ({
+        // On the מכלול's schedule a person's row belongs to their own team;
+        // only the shifts allowed here are this screen's to send.
+        employees: pool ? employees.map((person) => ({
+          name: text(person.name),
+          eligible_shifts: strings(person.eligible_shifts),
+          special_shifts: strings(person.special_shifts),
+        })) : employees.filter(named).map(({ [SAVED]: _saved, ...person }) => ({
           ...person,
           name: text(person.name),
           role: text(person.role),
@@ -505,7 +530,7 @@ export function ManualSetup({
           <button type="button" className="ghost-button" onClick={sections.toggleAll} aria-pressed={sections.allCollapsed}>
             {sections.allCollapsed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />} {sections.allCollapsed ? "פתיחת הכל" : "כיווץ הכל"}
           </button>
-          <button type="button" className="ghost-button" disabled={busy} onClick={() => setImporting(true)}>ייבוא הגדרה מאקסל</button>
+          {pool ? null : <button type="button" className="ghost-button" disabled={busy} onClick={() => setImporting(true)}>ייבוא הגדרה מאקסל</button>}
           {onCancel ? (
             <button type="button" className="ghost-button" onClick={onCancel} disabled={busy}>
               <X size={16} /> ביטול
@@ -541,7 +566,12 @@ export function ManualSetup({
           });
           setImporting(false);
         }} />}
-        <SetupSection {...section("rotations")} summary={[...Object.entries(EXIT_PATTERNS).filter(([value]) => availableExitPatterns.has(value)).map(([, label]) => label.split(" — ")[0]), ...dayCycles.map((cycle) => cycle.name || `${cycle.base_days}/${cycle.home_days}`)].join(" · ") || "לא נבחרו יציאות"} tour="setup-rotations" icon={<Repeat2 />} title="יציאות" hint="קודם בוחרים אילו סוגי יציאות יש ביחידה, ואז עונים רק על השאלות שלהם. את המבנה של כל חייל/ת בוחרים בכוח אדם. ההגדרות חלות על השיבוץ הבא — סידור קיים לא נבנה מחדש.">
+        {organic ? (
+          <p className="manual-organic-note">
+            זה צוות אורגני של {organic.name}. את סוגי המשמרות והסידור מנהל מפקד המכלול; כאן מגדירים את האנשים, היציאות והאילוצים שלהם.
+          </p>
+        ) : null}
+        {pool ? null : <SetupSection {...section("rotations")} summary={[...Object.entries(EXIT_PATTERNS).filter(([value]) => availableExitPatterns.has(value)).map(([, label]) => label.split(" — ")[0]), ...dayCycles.map((cycle) => cycle.name || `${cycle.base_days}/${cycle.home_days}`)].join(" · ") || "לא נבחרו יציאות"} tour="setup-rotations" icon={<Repeat2 />} title="יציאות" hint="קודם בוחרים אילו סוגי יציאות יש ביחידה, ואז עונים רק על השאלות שלהם. את המבנה של כל חייל/ת בוחרים בכוח אדם. ההגדרות חלות על השיבוץ הבא — סידור קיים לא נבנה מחדש.">
           <ExitKinds
             enabled={availableExitPatterns}
             used={usedExitPatterns}
@@ -595,9 +625,9 @@ export function ManualSetup({
               <p className="rotation-derived-note">הגדרה ישנה: סבב ב׳ זמין בדיוק בזמנים שסבב א׳ אינו זמין. מחיקת כל התקופות תחזיר את הסבב לחישוב לפי העוגן והשעות שלמעלה.</p>
             </>
           ) : null}
-        </SetupSection>
+        </SetupSection>}
 
-        <SetupSection {...section("shifts")} summary={namedShifts.join(" · ") || "אין משמרות"} tour="setup-shifts" icon={<Clock3 />} title="סוגי משמרות ותקינה" hint="תאריכי תוקף ריקים = משמרת קבועה; מילוי שניהם יוצר משמרת זמנית שנעלמת מהלוח מחוץ לטווח. משמרת חפיפה מוצגת בנפרד; מי שלא נספר בתקן לא ממלא את המכסה. תקן סופ״ש חל כשאחד הסבבים בבית — לפי ימים בבסיס/בבית בסעיף הסבבים.">
+        {organic ? null : <SetupSection {...section("shifts")} summary={namedShifts.join(" · ") || "אין משמרות"} tour="setup-shifts" icon={<Clock3 />} title="סוגי משמרות ותקינה" hint="תאריכי תוקף ריקים = משמרת קבועה; מילוי שניהם יוצר משמרת זמנית שנעלמת מהלוח מחוץ לטווח. משמרת חפיפה מוצגת בנפרד; מי שלא נספר בתקן לא ממלא את המכסה. תקן סופ״ש חל כשאחד הסבבים בבית — לפי ימים בבסיס/בבית בסעיף הסבבים.">
           <div className="manual-list">
             {shifts.map((shift, index) => {
               const key = text(shift.name);
@@ -635,7 +665,9 @@ export function ManualSetup({
                 {text(shift.starts_on) && text(shift.ends_on) ? <p className="manual-zero-note">משמרת זמנית: תופיע בסידור רק בטווח התאריכים שנבחר.</p> : null}
                 {offNote(number(shift.headcount, headcount(shift)), shift.weekend_headcount) ? <p className="manual-zero-note">{offNote(number(shift.headcount, headcount(shift)), shift.weekend_headcount)}</p> : null}
                 <label className="manual-check"><input type="checkbox" checked={Boolean(shift.requires_shift_manager)} onChange={(e) => edit(setShifts, index, "requires_shift_manager", e.target.checked)} /><span>נדרש/ת מפקד/ת משמרת מוסמך/ת</span></label>
+                <label className="manual-check"><input type="checkbox" checked={shift.requires_permission === true} onChange={(e) => edit(setShifts, index, "requires_permission", e.target.checked)} /><span>משמרת מיוחדת — רק למי שיש הרשאה</span></label>
                 <MultiSelect className="manual-day-picks" label="ימים" values={DAYS} selected={strings(shift.days)} onChange={(value) => edit(setShifts, index, "days", value)} placeholder="לא נבחרו ימים" />
+                {pool ? <QualifiedTeams teams={pool} allowed={strings(shift.allowed_teams)} onChange={(value) => edit(setShifts, index, "allowed_teams", value)} /> : null}
                 <button type="button" className="icon-button subtle manual-delete" aria-label="מחיקת סוג משמרת" title={text(shift[SAVED]) ? "סידורים קיימים נשארים כפי שהם; הבנייה הבאה לא תכלול את המשמרת" : undefined} onClick={() => {
                   const name = text(shift[SAVED]);
                   if (name) {
@@ -654,9 +686,9 @@ export function ManualSetup({
             </button>
           ) : null}
           <button type="button" className="ghost-button" onClick={() => setShifts((current) => [...current, { name: "", shift_type: "regular", start_time: "", end_time: "", headcount: 1, purpose: "", days: DAYS }])}><Plus size={16} /> הוספת סוג משמרת</button>
-        </SetupSection>
+        </SetupSection>}
 
-        <SetupSection {...section("people")} summary={`${employees.filter(named).length} אנשי צוות`} tour="setup-people" icon={<Users />} title="כוח אדם" hint="לכל אדם מגדירים יציאות משלו, יכולות, מעמד והערות.">
+        <SetupSection {...section("people")} summary={`${employees.filter(named).length} אנשי צוות`} tour="setup-people" icon={<Users />} title="כוח אדם" hint={pool ? "האנשים מגיעים מהצוותים האורגניים. כאן קובעים רק אילו משמרות מותרות לכל אחד/ת." : "לכל אדם מגדירים יציאות משלו, יכולות, מעמד והערות."}>
           <label className="manual-check">
             <input type="checkbox" checked={notesVisualOnly} onChange={(e) => setNotesVisualOnly(e.target.checked)} />
             <span>הערות לחייל/ת לתצוגה בלבד — מוצגות בלוח כסימן קריאה (!) ולא נלקחות בחשבון בשיבוץ</span>
@@ -669,6 +701,10 @@ export function ManualSetup({
             card={(index, groupKey) => {
               const person = employees[index];
               const key = foldKey(person);
+              if (pool) return (
+                <PoolSoldier key={`employee-${index}-${groupKey}`} person={person} teams={pool} shifts={shifts}
+                  onChange={(field, value) => edit(setEmployees, index, field, value)} />
+              );
               if (key && foldedPeople.has(key)) {
                 return (
                   <article className={`manual-row is-folded${qualificationClass(person)}`} key={`employee-${index}-${groupKey}`}>
@@ -700,12 +736,7 @@ export function ManualSetup({
                   </Field>
                   {groupsOf(exitPattern(person, rotationMode)).length ? <Field label="קבוצה"><select value={text(person.rotation_group) || groupsOf(exitPattern(person, rotationMode))[0]} onChange={(e) => edit(setEmployees, index, "rotation_group", e.target.value)}>{groupsOf(exitPattern(person, rotationMode)).map((group) => <option key={group}>{group}</option>)}</select></Field> : null}
                   <Field label="מעמד">
-                    <select value={rosterPeople[index].service} onChange={(e) => {
-                      const fields = statusFields(e.target.value);
-                      edit(setEmployees, index, "service_type", fields.service_type);
-                      edit(setEmployees, index, "rank_group", fields.rank_group);
-                      edit(setEmployees, index, "counts_toward_staffing", e.target.value !== "overlap");
-                    }}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+                    <select value={rosterPeople[index].service} onChange={(e) => setPersonStatus(index, e.target.value)}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                   </Field>
                 </div>
                 <div className="manual-row-foot">
@@ -728,6 +759,10 @@ export function ManualSetup({
                   onBlockedDays={(days) => edit(setEmployees, index, "recurring_constraints", withBlockedDays(person.recurring_constraints, days))}
                   minShifts={typeof person.min_weekly_shifts === "number" ? person.min_weekly_shifts : null}
                   maxShifts={typeof person.max_weekly_shifts === "number" ? person.max_weekly_shifts : null}
+                  person={person}
+                  specialShifts={specialShifts}
+                  onStatus={(status) => setPersonStatus(index, status)}
+                  onAdvanced={(field, value) => edit(setEmployees, index, field, value)}
                   onChange={(field, value) => edit(setEmployees, index, field, value)}
                 />
                 <PersonStandard person={person} standing={qualifications[historyName(person)]} onChange={(key, value) => edit(setEmployees, index, key, value)} />
@@ -738,12 +773,12 @@ export function ManualSetup({
             }}
             actions={(
               <>
-                {shiftNames.length && employees.length ? (
+                {shiftNames.length && employees.length && !pool ? (
                   <button type="button" className="ghost-button roster-fold-all" disabled={allShiftsMarked} onClick={markAllShifts}>
                     <ListChecks size={15} /> {allShiftsMarked ? "כל המשמרות מסומנות לכולם" : "סימון כל המשמרות לכל החיילים"}
                   </button>
                 ) : null}
-                {namedKeys.length ? (
+                {namedKeys.length && !pool ? (
                   <button type="button" className="ghost-button roster-fold-all" onClick={() => setFoldedPeople(allFolded ? new Set() : new Set(namedKeys))}>
                     {allFolded ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />} {allFolded ? "פתיחת כל הכרטיסים" : "כיווץ כל הכרטיסים"}
                   </button>
@@ -751,14 +786,16 @@ export function ManualSetup({
               </>
             )}
           />
-          <button type="button" className="ghost-button" onClick={() => {
+          {pool && !employees.length ? <p className="manual-organic-note">עוד אין חיילים: הם יופיעו כאן כשמפקדי הצוותים האורגניים יגדירו את כוח האדם שלהם.</p> : null}
+          {pool ? null : <button type="button" className="ghost-button" onClick={() => {
             // Added while one status is shown, the soldier takes it, so the
             // new row does not vanish behind the filter.
             const service = rosterServices.length === 1 ? rosterServices[0] : "standard";
             setEmployees((current) => [...current, { name: "", role: "", exit_pattern: defaultPattern, rotation_group: rotationGroups(defaultPattern, dayCycles)[0] ?? "", ...statusFields(service), counts_toward_staffing: service !== "overlap", eligible_shifts: [], is_shift_manager: false, can_train: false, notes: "" }]);
-          }}><Plus size={16} /> {rosterServices.length === 1 ? `הוספת ${STATUS_LABELS[rosterServices[0]]}` : "הוספת איש/אשת צוות"}</button>
+          }}><Plus size={16} /> {rosterServices.length === 1 ? `הוספת ${STATUS_LABELS[rosterServices[0]]}` : "הוספת איש/אשת צוות"}</button>}
         </SetupSection>
 
+        {organic ? null : <>
         <SetupSection {...section("rules")} summary={`${rules.filter((rule) => text(rule.text)).length} כללים`} tour="setup-rules" icon={<ShieldCheck />} title="כללים קבועים" hint="כלל קשיח הוא חובה; כלל רך הוא העדפה שהמערכת מנסה לכבד.">
           <div className="manual-list compact">
             {rules.map((rule, index) => (
@@ -781,6 +818,7 @@ export function ManualSetup({
           </div>
           <WeeklyShifts policy={unitPolicy} onChange={setUnitPolicy} />
         </SetupSection>
+        </>}
 
         {compiled.rest.length ? (
           <SetupSection {...section("compiled")} icon={<Cpu />} title="מה הקוד הבין — מדיניות כללית" hint="מה שלא שייך לחייל/ת או לכלל מסוים. מה שקשור לחייל/ת מופיע על הכרטיס שלו/ה, ומה שקשור לכלל — ליד הכלל.">
@@ -790,7 +828,7 @@ export function ManualSetup({
       </main>
 
       <footer className="manual-savebar" data-tour="setup-save">
-        <span>{employees.filter(named).length} אנשי צוות · {shifts.filter(named).length} סוגי משמרות · {rules.filter((rule) => text(rule.text)).length} כללים</span>
+        <span>{employees.filter(named).length} אנשי צוות{organic ? "" : <> · {shifts.filter(named).length} סוגי משמרות · {rules.filter((rule) => text(rule.text)).length} כללים</>}</span>
         <button type="button" className="primary-button" onClick={() => void save()} disabled={!ready || busy}><Save size={16} /> {busy ? "שומר…" : "שמירה ומעבר ללוח"}</button>
       </footer>
     </div>

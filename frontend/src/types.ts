@@ -54,6 +54,9 @@ export interface WorkplaceProfile {
   employees?: unknown[];
   shifts?: unknown[];
   rules?: unknown[];
+  /** On a מכלול's own schedule only (D57): each organic team's name and
+   *  cycles, by team id. A person names theirs in `home_team`. */
+  home_units?: Record<string, { name?: string; workplace?: WorkplaceProfile["workplace"] }>;
   summary?: string;
   /** Legacy or partial setup gaps, read by the board and profile tools. */
   completeness?: ProfileCompleteness;
@@ -353,6 +356,12 @@ export interface TeamView extends Workspace {
   complex?: (ComplexSummary & { access: ComplexAccess }) | null;
   /** The boss session is the מכלול commander's, not the manager's. */
   commander?: boolean;
+  /** The מכלול this organic team belongs to (D57): its people and leave are
+   *  here, its shifts are placed on that מכלול's own schedule. */
+  organic_of?: ComplexSummary | null;
+  /** Set only on a מכלול's own schedule: the organic teams its people come
+   *  from, which a shift type may be limited to (`allowed_teams`). */
+  organic_teams?: ComplexSummary[] | null;
 }
 
 // --- a מכלול: workplaces under one commander (D43) ---------------------------
@@ -362,15 +371,18 @@ export interface ComplexSummary {
   name: string;
 }
 
-/** What a מכלול may do in a משמרת it is linked to (D56): everything its
- *  commander can, or only see it on the combined board. */
-export type ComplexAccess = "edit" | "view";
+/** What a מכלול may do in a team it is linked to: everything its commander
+ *  can, only see it on the combined board (D56), or place its people on the
+ *  מכלול's own schedule while their commander keeps the team (D57). */
+export type ComplexAccess = "edit" | "view" | "organic";
 
 export interface ComplexTeam {
   id: string;
   name: string;
   active: boolean;
   access: ComplexAccess;
+  /** The מכלול's own schedule, on which the organic teams' people stand. */
+  pool?: boolean;
   has_profile: boolean;
   shifts: { name: string; start_time: string; end_time: string }[];
   employees: number;
@@ -757,7 +769,8 @@ export interface Constraint {
   is_hard: boolean;
   reason: string;
   /** `complex`: a מכלול duty, set and cancelled by the מכלול commander only. */
-  source: "manager" | "agent" | "employee_reported" | "setup" | "complex";
+  /** `organic`: leave or a task approved in the soldier's own team (D57). */
+  source: "manager" | "agent" | "employee_reported" | "setup" | "complex" | "organic";
   constraint_type: "availability" | "duty";
 }
 
@@ -1016,11 +1029,17 @@ export interface ConstraintRequestPeriod {
   after_shift?: string;
 }
 
+export type ConstraintRequestKind = "availability" | "duty";
+
 export interface ConstraintRequestRow extends ConstraintRequestPeriod {
   id: string;
   employee: string;
   shift_name: string;
   available: boolean;
+  /** `duty`: a task with hours rather than time off (D57). */
+  kind?: ConstraintRequestKind;
+  start_time?: string;
+  end_time?: string;
   reason: string;
   status: "pending" | "approved" | "rejected" | "withdrawn";
   /** The manager's answer. Required on a rejection — a refusal that says
@@ -1100,6 +1119,9 @@ export interface EmployeeView {
   /** Their own מכלול duties, a week back to eight weeks ahead (D44). Shown
    *  whether or not a week is published: the מכלול commander sets them. */
   duties?: { duty_date: string; duty_type: string; blocks: boolean }[];
+  /** The מכלול whose schedule this soldier stands on, "" for anyone else.
+   *  Their shifts are the מכלול's, so a swap is not offered (D57). */
+  organic_of?: string;
 }
 
 /** A change-log entry as the employee sees it — the manager's row plus
@@ -1546,6 +1568,45 @@ export interface ComplexDuty {
   duty_date: string;
   note: string;
   blocks: boolean;
+  /** An organic soldier's duty waits for their own commander (D57). Pending
+   *  holds the seat and blocks nothing; rejected holds nothing. */
+  status?: "pending" | "approved" | "rejected";
+  decided_reason?: string;
+}
+
+/** A duty the מכלול asks of an organic team, for its commander to rule on. */
+export interface DutyRequestRow extends ComplexDuty {
+  complex_name: string;
+  /** The shifts approving it would collide with. */
+  conflicts: DutyConflict[];
+}
+
+/** One organic team's people over a range: their shifts on the מכלול's
+ *  schedule beside the leave and tasks their own commander approved. */
+export interface SoldiersBoard {
+  complex: string;
+  start: string;
+  end: string;
+  soldiers: {
+    name: string;
+    role: string;
+    on_duty: boolean;
+    shifts: { date: string; shift: string; start_time: string; end_time: string; draft: boolean }[];
+    constraints: {
+      id: string;
+      date: string;
+      type: "availability" | "duty";
+      available: boolean;
+      is_hard: boolean;
+      shift: string;
+      start_time: string;
+      end_time: string;
+      reason: string;
+      source: Constraint["source"];
+    }[];
+    /** The days their own rotation keeps them at home. */
+    home: string[];
+  }[];
 }
 
 export interface DutyBoard {
@@ -1576,6 +1637,8 @@ export interface DutyRosterTeam {
   id: string;
   name: string;
   active: boolean;
+  /** Their own commander has to accept a duty first (D57). */
+  organic?: boolean;
   /** `on_duty` false: switched off in their משמרת (D49), not offered for a duty. */
   soldiers: { name: string; role: string; inactive_from: string; on_duty?: boolean }[];
 }

@@ -48,8 +48,13 @@ def _shift(row: dict) -> dict:
         "purpose": text(row.get("purpose")),
         "is_on_call": shift_type == "on_call",
         "requires_shift_manager": bool(row.get("requires_shift_manager")),
+        # A special shift: only a soldier cleared for it by name
+        # (`special_shifts`) may stand it (D58).
+        "requires_permission": row.get("requires_permission") is True,
         # The roles qualified to stand this shift; empty restricts nobody.
         "allowed_roles": list(dict.fromkeys(text_list(row.get("allowed_roles") or []))),
+        # The organic teams qualified for it, on a מכלול's schedule (D57).
+        "allowed_teams": list(dict.fromkeys(text_list(row.get("allowed_teams") or []))),
         "min_competence": level,
         "load_weight": _load_weight(row.get("load_weight")),
     })

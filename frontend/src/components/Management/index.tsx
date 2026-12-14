@@ -26,6 +26,7 @@ import type { Who } from "@/components/Crew";
 import { HelpButton, useGuideSurface } from "@/components/Guide";
 import type { ChecklistItem } from "@/components/Guide";
 import { useTheme } from "@/hooks/useTheme";
+import { rosterDayCycles } from "@/lib/dayCycles";
 import { CommanderNotices } from "@/components/Complex/CommanderNotices";
 import { ShareLink } from "@/components/Workspace/ShareLink";
 import type { ChatPlan, ManagementOverview, Proposal, Simulation, TeamView } from "@/types";
@@ -287,7 +288,7 @@ export function Management({
           done: linkOpened,
           detail: "הצוות רואה רק מה שפורסם",
           actionLabel: "לקישור",
-          onAction: workspace.member_token ? openShare : undefined,
+          onAction: workspace.member_token && !workspace.organic_teams ? openShare : undefined,
         },
         {
           id: "publish",
@@ -416,7 +417,9 @@ export function Management({
               <SlidersHorizontal size={17} />
             </button>
           ) : null}
-          {workspace.member_token ? (
+          {/* A מכלול's schedule has no link of its own (D57): its soldiers
+              come in through their organic team's. */}
+          {workspace.member_token && !workspace.organic_teams ? (
             <button
               type="button"
               className="icon-button"
@@ -621,7 +624,8 @@ export function Management({
                 stats={overview.stats}
                 dark={theme === "dark"}
                 rotationMode={overview.profile?.workplace?.rotation_mode}
-                dayCycles={overview.profile?.workplace?.day_cycles}
+                dayCycles={rosterDayCycles(overview.profile)}
+                pool={Boolean(workspace.organic_teams)}
                 onAdd={state.addConstraint}
                 onRemove={state.removeConstraint}
                 onSaveProfile={state.saveProfile}
@@ -783,7 +787,8 @@ export function Management({
             shifts={overview?.shifts ?? []}
             today={overview?.today ?? ""}
             rotationMode={overview?.profile?.workplace?.rotation_mode}
-            dayCycles={overview?.profile?.workplace?.day_cycles}
+            dayCycles={rosterDayCycles(overview?.profile)}
+            pool={Boolean(workspace.organic_teams)}
             disabled={agent.busy || agent.working}
             onSaveProfile={state.saveProfile}
             onPreviewDeparture={state.previewDeparture}

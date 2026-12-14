@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.contracts import (
     DutyApproveRequest, DutyAssignRequest, DutyTypePatch, DutyTypeRequest,
+    RequestDecision,
 )
 
 
@@ -27,6 +28,28 @@ class ComplexDutyRoutes:
         @router.get("/team-duties")
         def team_duties(start: str, end: str, session: dict = Depends(boss)) -> list:
             return service.team_duties(session["team_id"], start, end)
+
+        self._register_approvals(router)
+
+    def _register_approvals(self, router: APIRouter) -> None:
+        """An organic team's own commander ruling on duties asked of their
+        soldiers (D57). `own_manager`: the מכלול commander asked, and cannot
+        also answer."""
+        service, own_manager = self._service, self._guards.own_manager()
+
+        @router.get("/duty-requests")
+        def waiting(session: dict = Depends(own_manager)) -> list:
+            return service.waiting(session["team_id"])
+
+        @router.post("/duty-requests/{duty_id}/approve")
+        def approve(duty_id: str, session: dict = Depends(own_manager)) -> dict:
+            return service.approve_request(session["team_id"], duty_id)
+
+        @router.post("/duty-requests/{duty_id}/reject")
+        def reject(
+            duty_id: str, request: RequestDecision, session: dict = Depends(own_manager),
+        ) -> dict:
+            return service.reject_request(session["team_id"], duty_id, request.reason)
 
     def _register_types(self, router: APIRouter) -> None:
         service, commander = self._service, self._guards.commander()

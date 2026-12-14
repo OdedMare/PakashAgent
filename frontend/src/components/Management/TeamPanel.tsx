@@ -22,6 +22,7 @@ import type { Constraint, DayCycle, ShiftStats } from "@/types";
 
 import { ConfirmDeparture } from "./ConfirmDeparture";
 import { buildPalette, colorStyle } from "./palette";
+import { specialShiftNames } from "./SoldierAdvanced";
 import { SHIFT_LEVEL_LABELS, STATUS_LABELS, soldierSummary, statusOf } from "./SoldierFields";
 import {
   SOURCE_LABELS,
@@ -61,6 +62,8 @@ export function TeamPanel({
   rotationMode = "round",
   dayCycles = [],
   today = "",
+  pool = false,
+  organic = false,
   onAdd,
   onRemove,
   onSaveProfile,
@@ -79,6 +82,11 @@ export function TeamPanel({
   rotationMode?: "round" | "triplet";
   dayCycles?: DayCycle[];
   today?: string;
+  /** A מכלול's own schedule (D57): its people are their organic teams', so
+   *  nothing about a person is edited here. */
+  pool?: boolean;
+  /** An organic team: its shifts are the מכלול's, so it lists none. */
+  organic?: boolean;
   onAdd?: (input: {
     employee: string;
     constraint_date: string;
@@ -102,6 +110,7 @@ export function TeamPanel({
   onPreviewDeparture?: (input: { employee: string; effective_date?: string }) => Promise<Departure>;
   onDepart?: (input: { employee: string; effective_date?: string; reason?: string }) => Promise<boolean>;
 }) {
+  const saveRoster = pool ? undefined : onSaveProfile;
   const [adding, setAdding] = useState(false);
   const [departing, setDeparting] = useState<string | null>(null);
   const [weekOf, setWeekOf] = useState<string | null>(null);
@@ -132,13 +141,13 @@ export function TeamPanel({
   /** The on/off switch. Off keeps the soldier on the roster and out of every
    *  build; the server frees their draft shifts from today and refits around
    *  the gap. On again, they are fit in like a new soldier. */
-  const toggleDuty = (name: string) => onSaveProfile?.({
+  const toggleDuty = (name: string) => saveRoster?.({
     employees: employees.map((row) => text(row.name) === name
       ? { ...row, on_duty: isOff(row) }
       : row),
   });
   /** Undo a departure. Only the end date goes; vacated shifts stay vacated. */
-  const restore = (name: string) => onSaveProfile?.({
+  const restore = (name: string) => saveRoster?.({
     employees: employees.map((row) => {
       if (text(row.name) !== name) return row;
       const { inactive_from: _ended, ...rest } = row;
@@ -155,7 +164,12 @@ export function TeamPanel({
           <span className="panel-count">{names.length}</span>
           {offCount ? <span className="panel-count is-off" title="כבויים — לא נלקחים בחשבון בשיבוץ">{offCount} כבויים</span> : null}
         </h3>
-        {onSaveProfile && names.length ? (
+        {pool ? (
+          <p className="roster-help">
+            האנשים מגיעים מהצוותים האורגניים, עם החופשים והמטלות שמפקד הצוות שלהם אישר. אילו משמרות מותרות לכל אחד/ת קובעים בהגדרת היחידה.
+          </p>
+        ) : null}
+        {saveRoster && names.length ? (
           <p className="roster-help">
             המתג ליד כל חייל/ת קובע אם הוא/היא בשיבוץ. כבוי/ה — לא נלקח/ת בחשבון כלל, והמשמרות שלו/ה בטיוטות מהיום מתפנות ומשובצות מחדש.
           </p>
@@ -226,7 +240,7 @@ export function TeamPanel({
                 {canDrag ? (
                   <GripVertical className="roster-grip" size={17} aria-hidden="true" />
                 ) : null}
-                {!readOnly && onAdd && onRemove && text(person?.service_type) === "reserve" ? (
+                {!readOnly && !pool && onAdd && onRemove && text(person?.service_type) === "reserve" ? (
                   <button
                     type="button"
                     className={`icon-button subtle${weekOf === name ? " is-active" : ""}`}
@@ -237,10 +251,10 @@ export function TeamPanel({
                     <CalendarDays size={13} />
                   </button>
                 ) : null}
-                {onSaveProfile ? (
+                {saveRoster ? (
                   <DutySwitch name={name} on={!off} onToggle={() => toggleDuty(name)} />
                 ) : null}
-                {onSaveProfile ? (
+                {saveRoster ? (
                   <button
                     type="button"
                     className="icon-button subtle"
@@ -253,7 +267,7 @@ export function TeamPanel({
                     <Pencil size={13} />
                   </button>
                 ) : null}
-                {onSaveProfile && text(person?.inactive_from) ? (
+                {saveRoster && text(person?.inactive_from) ? (
                   <button
                     type="button"
                     className="icon-button subtle"
@@ -263,7 +277,7 @@ export function TeamPanel({
                   >
                     <Undo2 size={13} />
                   </button>
-                ) : onDepart && onPreviewDeparture ? (
+                ) : !pool && onDepart && onPreviewDeparture ? (
                   <button
                     type="button"
                     className="icon-button subtle"
@@ -287,7 +301,7 @@ export function TeamPanel({
         {archived.length ? <details className="roster-archive"><summary>עובדים שסיימו את העבודה ({archived.length})</summary>
           <ul>{archived.map((person) => <li key={text(person.name)}><strong>{text(person.name)}</strong>
             <span>סיום עבודה · {displayDate(text(person.inactive_from))}</span>
-            {onSaveProfile ? <button type="button" className="ghost-button" onClick={() => restore(text(person.name))}>
+            {saveRoster ? <button type="button" className="ghost-button" onClick={() => restore(text(person.name))}>
               <Undo2 size={13} /> החזרה לסגל
             </button> : null}</li>)}</ul>
         </details> : null}
@@ -309,13 +323,14 @@ export function TeamPanel({
             }}
           />
         ) : null}
-        {onSaveProfile ? (
+        {saveRoster ? (
           addingEmployee || editingEmployee ? (
             <EmployeeForm
               initial={editingEmployee
                 ? employees.find((row) => text(row.name) === editingEmployee)
                 : undefined}
               shiftNames={shiftNames}
+              specialShifts={specialShiftNames(shifts)}
               defaultExitPattern={rotationMode}
               dayCycles={dayCycles}
               onCancel={() => {
@@ -328,7 +343,7 @@ export function TeamPanel({
                     ? { ...row, ...employee }
                     : row)
                   : [...employees, employee];
-                onSaveProfile({ employees: next });
+                saveRoster({ employees: next });
                 setAddingEmployee(false);
                 setEditingEmployee(null);
               }}
@@ -346,7 +361,7 @@ export function TeamPanel({
         ) : null}
       </section>
 
-      <section className="panel-section">
+      {organic ? null : <section className="panel-section">
         <h3>
           <Clock3 size={15} />
           סוגי משמרות
@@ -458,7 +473,7 @@ export function TeamPanel({
         <p className="roster-help">
           משמרת חדשה נכנסת גם לטיוטות מהיום והלאה, בלי לשנות את השיבוץ הקיים. שינוי במשמרת קיימת חל על בנייה הבאה.
         </p>
-      </section>
+      </section>}
 
       <section className="panel-section">
         <h3>
@@ -481,14 +496,14 @@ export function TeamPanel({
               </div>
               {text(rule.reason) ? <span className="constraint-reason">{text(rule.reason)}</span> : null}
               <span className="constraint-source">{rule.is_hard === false ? "העדפה" : "קשיח"}</span>
-              {!readOnly && onSaveProfile ? (
+              {!readOnly && saveRoster ? (
                 <button type="button" className="icon-button subtle" aria-label={`מחיקת האילוץ הקבוע של ${employee}`} onClick={() => {
                   const next = employees.map((person) => {
                     if (text(person.name) !== employee) return person;
                     const recurring = Array.isArray(person.recurring_constraints) ? person.recurring_constraints : [];
                     return { ...person, recurring_constraints: recurring.filter((_, ruleIndex) => ruleIndex !== index) };
                   });
-                  onSaveProfile({ employees: next });
+                  saveRoster({ employees: next });
                 }}><Trash2 size={14} /></button>
               ) : null}
             </li>
@@ -516,7 +531,7 @@ export function TeamPanel({
               <span className="constraint-source">
                 {row.is_hard ? "קשיח" : "העדפה"}
               </span>
-              {!readOnly && onRemove && row.source !== "complex" ? (
+              {!readOnly && onRemove && row.source !== "complex" && row.source !== "organic" ? (
                 <button
                   type="button"
                   className="icon-button subtle"
@@ -540,9 +555,10 @@ export function TeamPanel({
             <ConstraintForm
               names={names}
               shiftNames={shiftNames}
+              permanent={Boolean(saveRoster)}
               onCancel={() => setAdding(false)}
               onSubmit={(input) => {
-                if (input.duration === "permanent" && onSaveProfile) {
+                if (input.duration === "permanent" && saveRoster) {
                   const next = employees.map((person) => {
                     if (text(person.name) !== input.employee) return person;
                     const recurring = Array.isArray(person.recurring_constraints) ? person.recurring_constraints : [];
@@ -561,7 +577,7 @@ export function TeamPanel({
                       }],
                     };
                   });
-                  onSaveProfile({ employees: next });
+                  saveRoster({ employees: next });
                 } else {
                   const { duration: _duration, weekdays: _weekdays, ...temporary } = input;
                   onAdd?.(temporary);

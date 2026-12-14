@@ -964,3 +964,20 @@
 .request-calendar button { color: inherit; background: transparent; border: 1px solid transparent; border-radius: .35rem; padding: .4rem; cursor: pointer; }
 .request-calendar button:hover { border-color: currentColor; }
 .request-days button[aria-pressed="true"] { background: #245ca5; color: white; }
+
+/* A task's hours in the request form (D57). */
+.request-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.request-hours label {
+  display: grid;
+  gap: 6px;
+}
+
+.request-hours small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}

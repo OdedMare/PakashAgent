@@ -5,6 +5,7 @@ import { ChangesPanel } from "@/components/Management/ChangesPanel";
 import { activeEmployees } from "@/components/Management";
 import { Stats } from "@/components/Management/Stats";
 import { useManagement } from "@/components/Management/useManagement";
+import { rosterDayCycles } from "@/lib/dayCycles";
 
 export type Tool = "stats" | "changes";
 
@@ -44,7 +45,8 @@ export function UnitTools({
         shifts={overview.shifts}
         today={overview.today ?? ""}
         rotationMode={overview.profile?.workplace?.rotation_mode}
-        dayCycles={overview.profile?.workplace?.day_cycles}
+        dayCycles={rosterDayCycles(overview.profile)}
+        pool={Boolean(overview.profile?.home_units)}
         disabled={state.busy}
         onSaveProfile={state.saveProfile}
         onPreviewDeparture={state.previewDeparture}

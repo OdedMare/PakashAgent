@@ -5,7 +5,7 @@ inert: invisible to the audit, absent from the schedule, and incapable of
 moving a number (D3).
 """
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from typing import List
 
 from app.common.errors import AppError
@@ -20,6 +20,23 @@ from app.dal.repository.identities import (
 from app.dal.repository.schedules import SOURCE_EMPLOYEE_REPORTED
 
 
+KIND_AVAILABILITY, KIND_DUTY = "availability", "duty"
+
+
+def _duty_hours(start: str, end: str, reason: str) -> tuple:
+    """The מטלה's hours as HH:MM. Equal hours would read as a whole day to
+    the overlap rule, which is not what two equal fields say."""
+    if not (reason or "").strip():
+        raise AppError("צריך לכתוב מה המטלה")
+    try:
+        first, last = (time.fromisoformat((value or "").strip()) for value in (start, end))
+    except ValueError:
+        raise AppError("צריך לציין שעת התחלה ושעת סיום למטלה")
+    if first == last:
+        raise AppError("שעת הסיום זהה לשעת ההתחלה")
+    return first.strftime("%H:%M"), last.strftime("%H:%M")
+
+
 class ConstraintRequests:
     def __init__(self, repository, schedules):
         self._repository = repository
@@ -29,8 +46,12 @@ class ConstraintRequests:
         self, team_id: str, employee: str, constraint_date: str,
         shift_name: str = "", available: bool = False, reason: str = "",
         end_date: str = "", before_shift: str = "", after_shift: str = "",
+        kind: str = KIND_AVAILABILITY, start_time: str = "", end_time: str = "",
     ) -> dict:
-        """Submit a constraint request. Writes no constraint."""
+        """Submit a constraint request. Writes no constraint.
+
+        `kind="duty"` asks for a מטלה -- a course, an errand for the unit --
+        between two hours, every day of the span (D57)."""
         try:
             first = date.fromisoformat(constraint_date)
             last = date.fromisoformat(end_date or constraint_date)
@@ -44,11 +65,19 @@ class ConstraintRequests:
             raise AppError("חסימת משמרות סמוכות אפשרית רק בבקשת אי־זמינות")
         if (before_shift and first == date.min) or (after_shift and last == date.max):
             raise AppError("תאריך המשמרת הסמוכה מחוץ לטווח")
+        if kind == KIND_DUTY:
+            start_time, end_time = _duty_hours(start_time, end_time, reason)
+            if available or shift_name or before_shift or after_shift:
+                raise AppError("מטלה נקבעת לפי שעות ולא לפי משמרת")
+        else:
+            start_time = end_time = ""
+        extra = {"kind": kind, "start_time": start_time, "end_time": end_time} \
+            if kind == KIND_DUTY else {}
         return self._repository.submit_request(
             team_id, employee, first.isoformat(),
             end_date=last.isoformat(), before_shift=before_shift.strip(), after_shift=after_shift.strip(),
             shift_name=(shift_name or "").strip(),
-            available=available, reason=(reason or "").strip(),
+            available=available, reason=(reason or "").strip(), **extra,
         )
 
     def withdraw(self, team_id: str, employee: str, request_id: str) -> dict:
@@ -91,6 +120,8 @@ class ConstraintRequests:
         )
         first = date.fromisoformat(iso_date(request["constraint_date"]))
         last = date.fromisoformat(iso_date(request.get("end_date") or first))
+        if request.get("kind") == KIND_DUTY:
+            return self._approve_duty(team_id, request, first, last)
         slots = [(first + timedelta(days=i), request.get("shift_name") or "")
                  for i in range((last - first).days + 1)]
         if request.get("before_shift"):
@@ -106,6 +137,19 @@ class ConstraintRequests:
             for day, shift in slots
         ]
         return {"request": request, "constraint": constraints[0], "constraints": constraints}
+
+    def _approve_duty(self, team_id, request, first, last) -> dict:
+        """A מטלה becomes a blocking duty on each day it was asked for."""
+        duties = [
+            self._schedules.set_constraint(
+                team_id, request["employee"], (first + timedelta(days=i)).isoformat(),
+                start_time=request["start_time"], end_time=request["end_time"],
+                reason=request.get("reason") or "",
+                source=SOURCE_EMPLOYEE_REPORTED, constraint_type="duty",
+            )
+            for i in range((last - first).days + 1)
+        ]
+        return {"request": request, "constraint": duties[0], "constraints": duties}
 
     def reject(self, team_id: str, request_id: str, decided_reason: str = "") -> dict:
         """Reject a request, with a reason the employee will read.

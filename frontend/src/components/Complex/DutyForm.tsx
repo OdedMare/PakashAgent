@@ -45,8 +45,11 @@ export function DutyForm({
   const choosable = record ? types : types.filter((type) => type.active);
   // Who already stands a duty that day: one duty a day per soldier.
   const taken = useMemo(() => new Set(
-    duties.filter((duty) => duty.duty_date === date).map((duty) => `${duty.team_id}|${duty.employee}`),
+    duties.filter((duty) => duty.duty_date === date && duty.status !== "rejected").map((duty) => `${duty.team_id}|${duty.employee}`),
   ), [duties, date]);
+
+  const organic = !record
+    && roster.some((team) => team.organic && soldier.startsWith(`${team.id}|`));
 
   const submit = async () => {
     const [teamId, ...rest] = soldier.split("|");
@@ -112,7 +115,7 @@ export function DutyForm({
           <select value={soldier} onChange={(event) => setSoldier(event.target.value)} required>
             <option value="" disabled>בחירה…</option>
             {roster.map((team) => (
-              <optgroup key={team.id} label={team.name}>
+              <optgroup key={team.id} label={team.organic ? `${team.name} · צוות אורגני` : team.name}>
                 {team.soldiers
                   .filter((person) => person.on_duty !== false && (!person.inactive_from || person.inactive_from > date))
                   .map((person) => {
@@ -132,8 +135,13 @@ export function DutyForm({
           <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200}
             placeholder={record ? "למשל: לפני שהמערכת הופעלה" : "לא חובה"} />
         </label>
+        {organic ? (
+          <p className="cmd-hint">
+            חייל/ת מצוות אורגני: המקום נשמר, והתורנות נכנסת לתוקף רק אחרי שמפקד הצוות שלו/ה מאשר.
+          </p>
+        ) : null}
         <button type="submit" className="primary-button" disabled={busy || !typeId || !soldier || !date}>
-          {record ? "רישום" : "שיבוץ"}
+          {record ? "רישום" : organic ? "שליחה לאישור מפקד הצוות" : "שיבוץ"}
         </button>
       </form>
     </section>

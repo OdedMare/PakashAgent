@@ -63,6 +63,8 @@ class DutyPlanning:
         first, last = values.span(start, end)
         ledger = DutyLedger(self._repository, self._complexes, complex_id, first, last,
                             window_days=0)
+        # A duty its commander has not approved is nobody's load yet (D57).
+        ledger.duties = [row for row in ledger.duties if not values.waiting(row)]
         return balance(ledger, self._repository.complex_duty_types(complex_id), first, last)
 
 

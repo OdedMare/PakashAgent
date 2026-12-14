@@ -4,6 +4,7 @@ import datetime
 from typing import List, Optional
 
 from app.bl.rotation import day_cycles, personal
+from app.bl.rotation.home import by_home
 from app.bl.rotation.vocabulary import (
     CYCLE_LABELS, GROUPED_PATTERNS, cycle_of_group, groups_for, parse_date,
     people, saturday_of, text,
@@ -77,6 +78,8 @@ def configuration_errors(profile: dict) -> List[str]:
     know whose weekend Friday is, so generation and every assignment write
     call this first -- a missing phase never degrades into "no rotation".
     """
+    if (profile or {}).get("home_units"):
+        return [error for home in by_home(profile) for error in configuration_errors(home)]
     required, errors = set(), []
     workplace = (profile or {}).get("workplace") or {}
     for person in people(profile):

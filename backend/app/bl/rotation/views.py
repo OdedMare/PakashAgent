@@ -64,6 +64,9 @@ def by_date(profile: dict, start: datetime.date, end: datetime.date) -> Dict[str
         return {}
     entries: Dict[str, _DateEntry] = {}
     roster = people(profile)
+    # On a מכלול's schedule "סבב א" is a different group in each organic
+    # team, so a date names the people held on it and no group.
+    several = bool(profile.get("home_units"))
 
     # A cycle still has an owner on a weekend when that group currently has
     # nobody in the roster. Seed every used cycle before adding its people so
@@ -71,7 +74,7 @@ def by_date(profile: dict, start: datetime.date, end: datetime.date) -> Dict[str
     active_cycles = set()
     for person in roster:
         pattern = exit_pattern(profile, person)
-        if text(person.get("rotation_group")) and pattern in GROUPED_PATTERNS:
+        if not several and text(person.get("rotation_group")) and pattern in GROUPED_PATTERNS:
             active_cycles.add(pattern)
     for pattern in sorted(active_cycles):
         for group in groups_for(pattern) or ():
@@ -90,7 +93,7 @@ def by_date(profile: dict, start: datetime.date, end: datetime.date) -> Dict[str
         name = text(person.get("name"))
         for row in closure_days(profile, person, start, end):
             entry = entries.setdefault(row["date"], _DateEntry(row["date"], row["weekend"]))
-            entry.add(name, row)
+            entry.add(name, dict(row, group="") if several else row)
     return {date: entry.to_dict() for date, entry in entries.items()}
 
 

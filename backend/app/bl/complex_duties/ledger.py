@@ -1,7 +1,7 @@
 """What the duty fill and the balance read, gathered across a מכלול once.
 
-Every soldier of every active משמרת the מכלול may edit (D56), the
-מכלול's duties and those its soldiers stand for another מכלול, each soldier's
+Every soldier of every active משמרת the מכלול may edit (D56) and of its
+organic teams (D57), the מכלול's duties and those its soldiers stand for another מכלול, each soldier's
 shift dates, and what rules a soldier out of a whole day: leaving, a hard
 whole-day constraint or a team's own duty, or being home on the cycle --
 read through the same `bl/rotation` gates the solver uses, so a soldier
@@ -11,6 +11,7 @@ the fill proposes is one the משמרת's own board would have on base.
 import datetime
 from typing import Dict, List, Set, Tuple
 
+from app.bl.complex_duties import values
 from app.bl.complex_duties.fill import WINDOW_DAYS
 from app.bl.rotation.presence import closure_status, presence_status
 from app.bl.shared import switched_off, text
@@ -31,13 +32,14 @@ class DutyLedger:
         self._blocked: Set[tuple] = set()
         team_ids = []
         for team in complexes.describe(complex_id)["teams"]:
-            if team["active"] and team.get("access", "edit") == "edit":
+            if team["active"] and values.takes_duties(team):
                 team_ids.append(team["id"])
                 self._read_team(repository, team)
         # This מכלול's own duties: what the balance reports and what fills
-        # its seats.
-        self.duties = repository.complex_duties(
+        # its seats. One waiting for an organic commander holds its seat.
+        self.duties = [row for row in repository.complex_duties(
             complex_id, self.since.isoformat(), last.isoformat())
+            if not values.refused(row)]
         # Plus what the same soldiers stand for any other מכלול sharing their
         # משמרת (D56): the fill spaces and counts a soldier by all of them.
         mine = {row["id"] for row in self.duties}

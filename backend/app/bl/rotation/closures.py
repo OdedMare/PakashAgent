@@ -5,6 +5,7 @@ from typing import List, Optional, Tuple
 
 from app.bl.rotation import personal
 from app.bl.rotation.cycle import cycle, group_for_saturday
+from app.bl.rotation.home import home_profile
 from app.bl.rotation.vocabulary import (
     CLOSURE_LEAD_DAYS, GROUPED_PATTERNS, HANDOVER_TAIL_DAYS, cycle_of_group,
     exit_pattern, groups_for, minutes, saturday_of, text,
@@ -49,6 +50,7 @@ def closure_days(
     **A group is what makes a pattern rotate.** חמשושים and שושים with *no*
     group go out every Thursday or Friday, every week, and need no anchor.
     """
+    profile = home_profile(profile, person)
     pattern = exit_pattern(profile, person)
     lead = CLOSURE_LEAD_DAYS.get(pattern)
     if start > end or lead is None:

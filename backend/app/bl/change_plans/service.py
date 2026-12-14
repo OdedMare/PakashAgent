@@ -2,6 +2,7 @@
 
 import logging
 
+from app.bl import complex_roster
 from app.bl.chat.constraints import affected_periods
 from app.bl.chat.contract import exception_warnings, fingerprint
 from app.bl.chat.lifecycle import future_schedules
@@ -150,6 +151,8 @@ class ChangePlanService:
         return schedule_id
 
     def _retire(self, team_id, plan, reason, agent_reason):
+        if complex_roster.is_pool(plan["updated_profile"]):
+            raise AgentError("הוצאה מהסגל נעשית בצוות האורגני של החייל/ת")
         applier = OperationApplier(self._repo)
         for period in plan["affected_schedules"]:
             for operation in period["operations"]:
@@ -161,6 +164,7 @@ class ChangePlanService:
                         "לא ניתן לפנות את כל המשמרות. לא בוצע שינוי"
                     )
         self._repo.update_team_profile(team_id, plan["updated_profile"])
+        complex_roster.sync_team(self._repo, team_id)
 
     def _restructure(self, team_id, schedule_id, plan, agent_reason):
         schedule = self._repo.get_schedule(schedule_id, team_id)
@@ -221,6 +225,7 @@ class ChangePlanService:
         generated = plan["generated"]
         schedule_id = plan["schedule_id"]
         if not schedule_id:
+            complex_roster.refuse_own_schedule(self._repo, team_id)
             schedule = self._repo.create_schedule(
                 team_id, plan.get("period_starts_on") or plan["starts_on"],
                 plan.get("period_ends_on") or plan["ends_on"],

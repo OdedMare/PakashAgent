@@ -8,6 +8,7 @@ import threading
 from collections import OrderedDict
 from typing import Any, List
 
+from app.bl.rotation.home import home_profile
 from app.bl.shift_sequences import rules_for
 from app.bl.shared import hebrew_weekday, switched_off, weekday_key
 from app.bl.scheduler.rotation_rows import (
@@ -110,14 +111,14 @@ def _inactive_rows(profile, start, end):
 
 
 def _disabled_reserve_rows(profile, start, end):
-    """Block every reservist when the unit-wide reserve switch is off."""
-    if (profile.get("workplace") or {}).get("reserve_enabled") is not False:
-        return []
+    """Block every reservist when the unit-wide reserve switch is off --
+    their own team's switch, on a מכלול's schedule."""
     return [
         dict(employee=person["name"], date=day.isoformat(), shift="",
              available=False, is_hard=True, reason="המילואים כבויים", source="reserve")
         for person in profile.get("employees") or []
         if person.get("service_type") == "reserve"
+        and (home_profile(profile, person).get("workplace") or {}).get("reserve_enabled") is False
         for day in dates_between(start, end)
     ]
 

@@ -7,7 +7,7 @@ import re
 
 from app.bl.audit import audit
 from app.bl.changes.values import json_default
-from app.bl.placement.values import is_eligible
+from app.bl.placement.values import ineligible_message, is_eligible
 from app.bl.scheduler.availability import effective_availability
 from app.bl.simulate.hypothetical import Hypothetical, schedule_rows
 from app.bl.audit.staffing_rules import required_headcount, seat_counts
@@ -251,8 +251,7 @@ def audit_rows(profile, rows, effective, slots):
         if not is_eligible(profile, row["employee"], row["shift"], iso(row["date"])):
             warnings.append(dict(code="ineligible", severity="warning", employee=row["employee"],
                                  date=iso(row["date"]), shift=row["shift"], details={},
-                                 message="%s לא מוגדר/ת למשמרת %s בפרופיל הצוות" %
-                                 (row["employee"], row["shift"])))
+                                 message=ineligible_message(profile, row["employee"], row["shift"])))
     return warnings
 
 

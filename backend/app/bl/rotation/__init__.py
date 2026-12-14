@@ -31,17 +31,19 @@ the one thing that stays per group.
 | `presence.py` | Group presence and per-slot closure eligibility |
 | `personal.py` | One person's own pattern: none, daily, one weekend in N |
 | `day_cycles.py` | Day-based cycles (11/3, 12/2, שבוע־שבוע…): home stretches per group |
+| `home.py` | Whose cycles a person turns on, across organic teams (D57) |
 | `vocabulary.py` | Groups, labels, patterns, date helpers |
 """
 
 from app.bl.rotation.closures import closure_days, handover_shifts, holds
 from app.bl.rotation.cycle import closing_group, configuration_errors, cycle
 from app.bl.rotation.day_cycles import is_day_cycle
+from app.bl.rotation.home import by_home, home_profile
 from app.bl.rotation.views import by_date, schedule_for_model, weekend_preview
 from app.bl.rotation.vocabulary import cycle_of_group, exit_pattern, label
 
 __all__ = [
     "by_date", "closing_group", "closure_days", "configuration_errors", "cycle_of_group",
     "cycle", "exit_pattern", "is_day_cycle", "handover_shifts", "holds", "label",
-    "schedule_for_model", "weekend_preview",
+    "schedule_for_model", "weekend_preview", "by_home", "home_profile",
 ]

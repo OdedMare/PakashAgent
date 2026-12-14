@@ -12,6 +12,7 @@ const CommanderArea = lazy(() => import("@/components/Complex/CommanderArea").th
 const Employee = lazy(() => import("@/components/Employee").then(({ Employee }) => ({ default: Employee })));
 const Management = lazy(() => import("@/components/Management").then(({ Management }) => ({ default: Management })));
 const ManualSetup = lazy(() => import("@/components/ManualSetup").then(({ ManualSetup }) => ({ default: ManualSetup })));
+const Organic = lazy(() => import("@/components/Organic").then(({ Organic }) => ({ default: Organic })));
 const MemberArea = lazy(() => import("./MemberArea").then(({ MemberArea }) => ({ default: MemberArea })));
 
 /** Chooses the surface for whoever is at the door.
@@ -98,6 +99,7 @@ function BossSurface({
     <CommanderBar
       complexName={workspace.complex?.name ?? ""}
       teamName={workspace.name}
+      shared={Boolean(workspace.organic_teams)}
       busy={state.busy}
       onBack={() => void state.leaveTeam()}
     />
@@ -116,6 +118,24 @@ function BossSurface({
           }}
         />
       </>
+    );
+  }
+
+  // The organic team's own commander (D57) plans no shifts here: they keep
+  // the people, the leave and the tasks, and see where the מכלול placed them.
+  if (workspace.organic_of) {
+    return (
+      <Organic
+        workspace={workspace}
+        complexName={workspace.organic_of.name}
+        busy={state.busy}
+        onLogout={state.logout}
+        onRotateLink={state.rotateLink}
+        onOpenManualSetup={async () => {
+          await state.refresh();
+          setEditingSetup(true);
+        }}
+      />
     );
   }
 

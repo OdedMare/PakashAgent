@@ -1,4 +1,5 @@
 import type {
+  ConstraintRequestKind,
   ConstraintRequestPeriod,
   AdminComplex,
   AdminOverview,
@@ -12,7 +13,9 @@ import type {
   DutyBalance,
   DutyBoard,
   DutyConflict,
+  DutyRequestRow,
   DutyRosterTeam,
+  SoldiersBoard,
   DutySuggestion,
   DutyType,
   AdminTeam,
@@ -421,11 +424,12 @@ export const adminDeleteTeam = (id: string, confirmName: string) =>
 
 export const adminComplexes = () => request<AdminComplex[]>("/api/admin/complexes");
 /** `view_team_ids`: which of `team_ids` the מכלול may only view (D56). */
-export const adminCreateComplex = (input: { name: string; password: string; team_ids: string[]; view_team_ids?: string[] }) =>
+export const adminCreateComplex = (input: { name: string; password: string; team_ids: string[]; view_team_ids?: string[]; organic_team_ids?: string[] }) =>
   request<AdminComplex>("/api/admin/complexes", { method: "POST", body: JSON.stringify(input) });
 /** Only the keys present are applied; `team_ids` is the whole membership,
- *  `view_team_ids` which of them are view-only (D56). */
-export const adminUpdateComplex = (id: string, patch: Partial<{ name: string; active: boolean; notes: string; team_ids: string[]; view_team_ids: string[] }>) =>
+ *  `view_team_ids` which of them are view-only (D56) and
+ *  `organic_team_ids` which are organic (D57). */
+export const adminUpdateComplex = (id: string, patch: Partial<{ name: string; active: boolean; notes: string; team_ids: string[]; view_team_ids: string[]; organic_team_ids: string[] }>) =>
   request<AdminComplex>(`/api/admin/complexes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
 export const adminResetComplexPassword = (id: string, password: string) =>
   request<{ status: string }>(`/api/admin/complexes/${encodeURIComponent(id)}/password`, { method: "POST", body: JSON.stringify({ password }) });
@@ -1245,6 +1249,9 @@ export function acknowledgeChanges(): Promise<{
 export function submitConstraintRequest(body: ConstraintRequestPeriod & {
   shift_name?: string;
   available?: boolean;
+  kind?: ConstraintRequestKind;
+  start_time?: string;
+  end_time?: string;
   reason?: string;
 }): Promise<ConstraintRequestRow> {
   return request<ConstraintRequestRow>("/api/employee/requests", {
@@ -1507,6 +1514,17 @@ export const assignDuty = (input: { duty_type_id: string; team_id: string; emplo
   request<{ duty: ComplexDuty; conflicts: DutyConflict[] }>("/api/complex/duties", { method: "POST", body: JSON.stringify(input) });
 export const cancelDuty = (id: string) =>
   request<ComplexDuty>(`/api/complex/duties/${encodeURIComponent(id)}`, { method: "DELETE" });
+// The organic team's own commander (D57): the duties its מכלול asks for, and
+// its people's shifts there beside their leave.
+export const dutyRequests = () => request<DutyRequestRow[]>("/api/complex/duty-requests");
+export const approveDutyRequest = (id: string) =>
+  request<{ duty: ComplexDuty; conflicts: DutyConflict[] }>(
+    `/api/complex/duty-requests/${encodeURIComponent(id)}/approve`, { method: "POST" });
+export const rejectDutyRequest = (id: string, reason: string) =>
+  request<ComplexDuty>(`/api/complex/duty-requests/${encodeURIComponent(id)}/reject`,
+    { method: "POST", body: JSON.stringify({ reason }) });
+export const complexSoldiers = (start: string, end: string) =>
+  request<SoldiersBoard>(`/api/complex/soldiers?${new URLSearchParams({ start, end })}`);
 // "מלא בהוגנות": a proposal for every open seat. Writes nothing.
 export const suggestDuties = (start: string, end: string) =>
   request<DutySuggestion>(`/api/complex/duties/suggest?${new URLSearchParams({ start, end })}`, { method: "POST" });

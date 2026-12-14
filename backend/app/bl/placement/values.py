@@ -5,6 +5,7 @@ from typing import Dict, List
 from app.bl.audit.staffing_rules import counts_toward_staffing
 from app.bl.audit.stats import shift_stats
 from app.bl.shared import employees, iso, out_of_service, role_qualified, shifts, text
+from app.bl.soldier_standing import MESSAGES, barred
 
 
 def pretty(hours: float) -> str:
@@ -62,6 +63,17 @@ def is_eligible(profile: dict, employee: str, shift_name: str, date: str = "") -
             return True
         return shift_name in [text(item) for item in eligible]
     return True
+
+
+def ineligible_message(profile: dict, employee: str, shift_name: str) -> str:
+    """Why `is_eligible` said no: the soldier's own advanced option when that
+    is the reason, else that the profile does not list them for the shift."""
+    person = next((row for row in employees(profile) if text(row.get("name")) == employee), None)
+    shift = next((row for row in shifts(profile) if text(row.get("name")) == shift_name), None)
+    reason = barred(person, shift)
+    if reason:
+        return MESSAGES[reason] % (employee, shift_name)
+    return "%s לא מוגדר/ת למשמרת %s בפרופיל של מקום העבודה." % (employee, shift_name)
 
 
 def hours_by_employee(schedule: dict, profile: dict) -> Dict[str, float]:

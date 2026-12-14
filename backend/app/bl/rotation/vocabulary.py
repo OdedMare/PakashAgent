@@ -3,6 +3,7 @@
 import datetime
 from typing import Any, List, Optional
 
+from app.bl.rotation.home import home_profile
 from app.bl.shared import text
 
 # Group orders per cycle length. Hebrew letters are data here, matching how
@@ -124,7 +125,7 @@ def exit_pattern(profile: dict, person: dict) -> str:
     pattern = text((person or {}).get("exit_pattern"))
     if pattern:
         return pattern
-    workplace = (profile or {}).get("workplace") or {}
+    workplace = (home_profile(profile, person) or {}).get("workplace") or {}
     return text(workplace.get("rotation_mode")) or "round"
 
 

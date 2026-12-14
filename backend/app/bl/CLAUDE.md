@@ -35,6 +35,7 @@ tables which module owns what. `importer/` reads the workplace's own files in an
 | `placement/` | **What a placement would cost, and what else the manager could do.** No model |
 | `prompts/` | Prompt text as markdown, `prompts.load(name)`, with `<!-- include: -->` composition |
 | `shared.py` | Small helpers several packages read: text and date coercion, Hebrew weekdays, `role_qualified`/`allowed_roles`, `resume` (a clarification joined to its request) |
+| `soldier_standing.py` | **What a soldier's advanced options close to them** (D58): not relevant to shifts, no nights, a special shift they were not cleared for. Read through `shared.role_qualified` |
 | `directive_agent/` | **Translating the manager's words for the solver.** A bounded tool loop; code validates the answer, keeps every source that translated whole, reports the rest, and writes nothing |
 | `compiled_sources/` | **Standing sentences translated once and kept** (D32): keys, time anchoring, the cache port, the worker's compiler. No model, no SQL |
 | `qualification.py` | **Whether a person's dated כשירות still stands, for the setup screen.** Pure arithmetic: each qualification's `last_active` or the last shift worked, whichever is later, plus the unit's validity; undated rows are left out. Colours; restricts nobody |

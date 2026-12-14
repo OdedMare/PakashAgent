@@ -9,6 +9,7 @@ import type { DayCycle } from "@/types";
 import { ConfirmDeparture } from "./ConfirmDeparture";
 import { DepartureCovers } from "./DepartureCovers";
 import { ReplacementPanel } from "./ReplacementPanel";
+import { specialShiftNames } from "./SoldierAdvanced";
 import { EmployeeForm, ShiftForm } from "./TeamForms";
 import { isOff } from "./TeamPanel";
 
@@ -38,6 +39,7 @@ export function ChangesPanel({
   today,
   rotationMode = "round",
   dayCycles = [],
+  pool = false,
   disabled,
   onPrepare,
   onSaveProfile,
@@ -50,6 +52,8 @@ export function ChangesPanel({
   today: string;
   rotationMode?: "round" | "triplet";
   dayCycles?: DayCycle[];
+  /** A מכלול's own schedule: soldiers come and go in their organic team (D57). */
+  pool?: boolean;
   disabled: boolean;
   onPrepare: (message: string) => void;
   onSaveProfile: (input: {
@@ -117,7 +121,7 @@ export function ChangesPanel({
         <p>החלפת משמרת, חייל חדש, הוצאת חייל או משמרת חדשה — הסידור הקיים נשמר ככל האפשר.</p>
       </header>
       <div className="changes-actions" role="tablist" aria-label="סוג השינוי">
-        {ACTIONS.map((item) => (
+        {ACTIONS.filter((item) => !pool || (item.id !== "soldier" && item.id !== "remove")).map((item) => (
           <button
             key={item.id}
             type="button"
@@ -151,6 +155,7 @@ export function ChangesPanel({
         <EmployeeForm
           key={`soldier-${formKey}`}
           shiftNames={shiftNames}
+          specialShifts={specialShiftNames(shifts)}
           defaultExitPattern={rotationMode}
           dayCycles={dayCycles}
           onCancel={() => choose("replace")}

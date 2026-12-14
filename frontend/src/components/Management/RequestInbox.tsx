@@ -6,6 +6,7 @@ import { useState } from "react";
 import { approveRequest, rejectRequest } from "@/services/api";
 import type { ConstraintRequestRow } from "@/types";
 import { requestPeriodLabel } from "@/components/dateFormat";
+import { requestAsks } from "@/lib/requests";
 
 /** Constraint requests waiting on the manager.
  *
@@ -74,7 +75,7 @@ export function RequestInbox({
       aria-busy={Boolean(busy)}
     >
       <h2>
-        <Inbox size={15} /> בקשות אילוץ
+        <Inbox size={15} /> בקשות חופש ומטלות
         <span className="inbox-count">{rows.length}</span>
       </h2>
 
@@ -87,10 +88,8 @@ export function RequestInbox({
                 {requestPeriodLabel(row)}
               </span>
             </div>
-            {/* `available` inverts the meaning: an offer to work, not a
-                request to be left out. Both are useful to a manager. */}
             <p className="request-reason">
-              {row.available ? "מבקש/ת לעבוד" : "מבקש/ת לא לעבוד"}
+              {requestAsks(row)}
               {row.reason ? ` — ${row.reason}` : ""}
             </p>
             <div className="request-actions">

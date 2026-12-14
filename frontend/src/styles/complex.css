@@ -990,3 +990,168 @@
     margin-inline-start: 0;
   }
 }
+
+/* --- organic teams (D57) --------------------------------------------------- */
+
+.board-card.duty-card.is-waiting {
+  background: transparent;
+  border: 1px dashed var(--warning);
+}
+
+.board-card.duty-card.is-rejected {
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.board-card.duty-card.is-rejected .board-card-name {
+  text-decoration: line-through;
+}
+
+.duty-card-status {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cmd-organic {
+  margin-top: 1.5rem;
+}
+
+.cmd-organic h2 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.cmd-organic > p {
+  margin: 0.25rem 0 0.8rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.cmd-organic ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cmd-organic li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+}
+
+.cmd-organic li + li {
+  border-top: 1px solid var(--border);
+}
+
+.cmd-organic li span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.organic-flow {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.organic-requests {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+}
+
+.organic-waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.organic-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.organic-cell.is-home {
+  background: var(--surface-2);
+}
+
+.organic-chip {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.organic-chip small {
+  color: var(--text-soft);
+  font-size: 0.7rem;
+  text-align: start;
+}
+
+.organic-chip.is-shift {
+  background: var(--primary-soft);
+}
+
+.organic-chip.is-shift.is-draft {
+  background: transparent;
+  border-style: dashed;
+}
+
+.organic-chip.is-away {
+  color: var(--danger);
+}
+
+.organic-chip.is-duty {
+  color: var(--warning);
+}
+
+.organic-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+}
+
+.duty-request-conflicts {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.3rem 0;
+  color: var(--warning);
+  font-size: 0.8rem;
+}
+
+.duty-request-conflicts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The row head's second line is hours on the board, a role here. */
+.organic-board .board-rowhead-hours {
+  direction: rtl;
+  text-align: start;
+}

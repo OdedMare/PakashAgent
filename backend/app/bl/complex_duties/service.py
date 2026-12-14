@@ -12,8 +12,10 @@ from typing import Callable, Dict, List, Optional
 from app.bl.audit import constraint_conflicts
 from app.bl.change_plans.confirmed import apply_confirmed_change
 from app.bl.complex_duties import values
+from app.bl.complex_duties.approvals import DutyApprovals
 from app.bl.complex_duties.collisions import DutyCollisions
 from app.bl.complex_duties.planning import DutyPlanning
+from app.bl.complex_duties.roster import duty_roster
 from app.bl.shared import switched_off, text
 from app.common.actor import acting_as
 from app.common.errors import AgentError, ConflictError
@@ -22,6 +24,9 @@ ACTION_COMPLEX_DUTY = "complex_duty"
 ACTION_COMPLEX_DUTY_CANCELLED = "complex_duty_cancelled"
 ACTION_COMPLEX_DUTY_RECORDED = "complex_duty_recorded"
 
+ACTION_COMPLEX_DUTY_REQUESTED = "complex_duty_requested"
+
+NOTICE_REQUESTED = "ביקש תורנות מכלול לחייל בצוות, והיא ממתינה לאישורך"
 NOTICE_ASSIGNED = "שיבץ תורנות מכלול"
 NOTICE_CANCELLED = "ביטל תורנות מכלול"
 NOTICE_RECORDED = "רשם תורנות מכלול שכבר נעשתה"
@@ -40,6 +45,7 @@ class ComplexDutyService:
         self._complexes = complexes
         self._notify = notify or (lambda *_: None)
         self._planning = DutyPlanning(repository, complexes, self)
+        self._approvals = DutyApprovals(repository, self)
         # `schedules` is the ScheduleService: what vacates a draft shift a new
         # duty collides with and refills it (`collisions.py`).
         self._collisions = DutyCollisions(schedules, self._notify, today)
@@ -98,10 +104,13 @@ class ComplexDutyService:
         `blocks=False` records a duty already stood, or stood outside this
         system: it counts in fairness and statistics, blocks nothing, and
         is a fact rather than a plan -- so the type need not be running
-        that weekday or still active, and no seat is checked."""
+        that weekday or still active, and no seat is checked.
+
+        In an organic team the duty waits for the team's own commander
+        (`approvals.py`, D57): it holds the seat and blocks nothing yet."""
         day = values.parse_day(duty_date)
         employee = (employee or "").strip()
-        team = self._complexes.require_team(complex_id, team_id)
+        team = self._complexes.require_team(complex_id, team_id, for_duty=True)
         return apply_confirmed_change(
             self._repository,
             team["id"],
@@ -118,7 +127,8 @@ class ComplexDutyService:
             ),
             message="התורנות נשמרה בהצלחה",
             reason=note,
-            agent_reason="שיבוץ תורנות מכלול אושר",
+            agent_reason="בקשת תורנות מכלול נשלחה לאישור מפקד הצוות"
+            if blocks and team.get("access") == "organic" else "שיבוץ תורנות מכלול אושר",
         )
 
     def _assign(
@@ -128,6 +138,16 @@ class ComplexDutyService:
         self._check_soldier(team, employee, day)
         if blocks:
             self._check_type(complex_id, duty_type, day)
+        if blocks and team.get("access") == "organic":
+            duty = self._repository.set_complex_duty(
+                complex_id, type_id, team["id"], employee, day.isoformat(),
+                values.note(note), status="pending",
+            )
+            self._log(complex_id, duty, ACTION_COMPLEX_DUTY_REQUESTED,
+                      "מפקד המכלול ביקש תורנות %s; ממתין לאישור מפקד הצוות"
+                      % duty_type["name"])
+            self._notify(team["id"], complex_id, NOTICE_REQUESTED)
+            return {"duty": duty, "conflicts": []}
         duty = self._repository.set_complex_duty(
             complex_id, type_id, team["id"], employee, day.isoformat(),
             values.note(note), blocks=blocks,
@@ -145,10 +165,22 @@ class ComplexDutyService:
             conflicts = self.resolve(complex_id, conflicts)
         return {"duty": duty, "conflicts": conflicts}
 
-    def resolve(self, complex_id: str, conflicts: List[dict]) -> List[dict]:
+    def resolve(self, complex_id: str, conflicts: List[dict], told: bool = True) -> List[dict]:
         """Vacate and refill the draft shifts the duties collide with; each
-        conflict comes back with its `outcome` (`collisions.py`)."""
-        return self._collisions.resolve(complex_id, conflicts)
+        conflict comes back with its `outcome` (`collisions.py`). `told`
+        is off when a team's own commander caused it: nobody to tell."""
+        return self._collisions.resolve(complex_id, conflicts, told)
+
+    # --- an organic team's commander rules (`approvals.py`) ---------------------
+
+    def waiting(self, team_id: str) -> List[dict]:
+        return self._approvals.waiting(team_id)
+
+    def approve_request(self, team_id: str, duty_id: str) -> dict:
+        return self._approvals.approve(team_id, duty_id)
+
+    def reject_request(self, team_id: str, duty_id: str, reason: str) -> dict:
+        return self._approvals.reject(team_id, duty_id, reason)
 
     def cancel(self, complex_id: str, duty_id: str) -> dict:
         if not hasattr(self._repository, "new_change_plan_approval"):
@@ -169,6 +201,8 @@ class ComplexDutyService:
 
     def _cancel(self, complex_id: str, duty_id: str) -> dict:
         duty = self._repository.delete_complex_duty(complex_id, duty_id)
+        if duty.get("status") == "rejected":
+            return duty  # clearing a refusal off the board takes nothing back
         self._log(complex_id, duty, ACTION_COMPLEX_DUTY_CANCELLED,
                   "תורנות %s בוטלה על ידי מפקד המכלול" % duty["duty_type"])
         self._notify(duty["team_id"], complex_id, NOTICE_CANCELLED)
@@ -187,8 +221,10 @@ class ComplexDutyService:
             duty["team_id"], duty["employee"], before, day.isoformat(),
         )
         return [
-            {"assignment_id": row["id"], "team_id": duty["team_id"],
-             "employee": duty["employee"], "duty_type": duty.get("duty_type", ""),
+            # An organic team's soldier stands shifts on the מכלול's
+            # schedule, maybe under another name there (D57).
+            {"assignment_id": row["id"], "team_id": row.get("team_id", duty["team_id"]),
+             "employee": row.get("employee", duty["employee"]), "duty_type": duty.get("duty_type", ""),
              "schedule_id": row["schedule_id"], "status": row["status"],
              "shift_name": row["shift_name"], "date": str(row["slot_date"])[:10],
              "start_time": row["start_time"], "end_time": row["end_time"]}
@@ -201,24 +237,7 @@ class ComplexDutyService:
         ]
 
     def roster(self, complex_id: str) -> List[dict]:
-        """Every soldier of every משמרת the מכלול may edit, for the duty
-        picker: name, role and the day they left, if they did. A משמרת it
-        only views is not offered (D56)."""
-        teams = []
-        for team in self._complexes.describe(complex_id)["teams"]:
-            if team.get("access", "edit") != "edit":
-                continue
-            profile = self._repository.team_profile(team["id"]) or {}
-            soldiers = [
-                {"name": text(person.get("name")), "role": text(person.get("role")),
-                 "inactive_from": text(person.get("inactive_from")),
-                 "on_duty": not switched_off(person)}
-                for person in profile.get("employees") or []
-                if isinstance(person, dict) and text(person.get("name"))
-            ]
-            teams.append({"id": team["id"], "name": team["name"],
-                          "active": team["active"], "soldiers": soldiers})
-        return teams
+        return duty_roster(self._repository, self._complexes.describe(complex_id)["teams"])
 
     # --- a team's own view ---------------------------------------------------
 
@@ -253,7 +272,7 @@ class ComplexDutyService:
             1 for row in self._repository.complex_duties(
                 complex_id, day.isoformat(), day.isoformat(),
             )
-            if row["duty_type_id"] == duty_type["id"]
+            if row["duty_type_id"] == duty_type["id"] and not values.refused(row)
         )
         if taken >= duty_type["seats"]:
             raise ConflictError("כל המקומות בתורנות %s ביום הזה כבר מאוישים"

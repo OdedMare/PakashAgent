@@ -162,7 +162,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
           <EmployeeTab
             active={section === "requests"}
             icon={<ClipboardList size={16} />}
-            label="בקשות והחלפות"
+            label={view.organic_of ? "בקשות" : "בקשות והחלפות"}
             badge={pendingCount(view)}
             tour="employee-requests-tab"
             onClick={() => goToRequests({})}
@@ -211,7 +211,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
                 onSubmit={state.submit}
                 onWithdraw={state.withdraw}
               />
-              {view.schedule ? (
+              {view.schedule && !view.organic_of ? (
                 <SwapPanel
                   id={SWAP_PANEL_ID}
                   preset={swapFrom}
@@ -323,7 +323,7 @@ function NoPublishedSchedule() {
         <h2>הסידור עוד לא פורסם</h2>
         <p>
           כשהמנהל יפרסם אותו, המשמרות והשעות יופיעו כאן. אפשר לשלוח בקשות
-          כבר עכשיו מהטאב “בקשות והחלפות”.
+          כבר עכשיו מטאב הבקשות.
         </p>
       </div>
     </section>
@@ -507,6 +507,12 @@ function changeLabel(entry: EmployeeView["changes"][number], me: string): string
       return "שובצת לתורנות מכלול";
     case "complex_duty_cancelled":
       return "תורנות המכלול בוטלה";
+    case "complex_duty_requested":
+      return "ביקשו לשבץ אותך לתורנות — ממתין לאישור המפקד";
+    case "complex_duty_accepted":
+      return "שובצת לתורנות מכלול";
+    case "complex_duty_refused":
+      return "המפקד לא אישר את תורנות המכלול";
     case "complex_duty_recorded":
       return "נרשמה לך תורנות";
     case "renamed":

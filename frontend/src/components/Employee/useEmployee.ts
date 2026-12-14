@@ -15,7 +15,7 @@ import {
   withdrawConstraintRequest,
   withdrawSwap,
 } from "@/services/api";
-import type { ConstraintRequestPeriod, EmployeeView, RosterName } from "@/types";
+import type { ConstraintRequestKind, ConstraintRequestPeriod, EmployeeView, RosterName } from "@/types";
 
 /** State for the employee's own area.
  *
@@ -101,6 +101,9 @@ export function useEmployee() {
     async (body: ConstraintRequestPeriod & {
       shift_name?: string;
       available?: boolean;
+      kind?: ConstraintRequestKind;
+      start_time?: string;
+      end_time?: string;
       reason?: string;
     }) => {
       const done = await run(() => submitConstraintRequest(body));
@@ -114,6 +117,7 @@ export function useEmployee() {
             done,
             ...current.requests.map((row) =>
               row.status === "pending"
+                && (row.kind ?? "availability") === (done.kind ?? "availability")
                 && row.constraint_date === done.constraint_date
                 && (row.end_date || row.constraint_date) === (done.end_date || done.constraint_date)
                 && (row.shift_name ?? "") === (done.shift_name ?? "")
