@@ -104,7 +104,8 @@ class ComplexDutyService:
         `blocks=False` records a duty already stood, or stood outside this
         system: it counts in fairness and statistics, blocks nothing, and
         is a fact rather than a plan -- so the type need not be running
-        that weekday or still active, and no seat is checked.
+        that weekday or still active, and neither a seat nor who the duty
+        is open to (D61) is checked.
 
         In an organic team the duty waits for the team's own commander
         (`approvals.py`, D57): it holds the seat and blocks nothing yet."""
@@ -135,9 +136,12 @@ class ComplexDutyService:
         self, complex_id, type_id, team, employee, day, note, blocks, resolve,
     ):
         duty_type = self._repository.complex_duty_type(complex_id, type_id)
-        self._check_soldier(team, employee, day)
+        person = self._check_soldier(team, employee, day)
         if blocks:
             self._check_type(complex_id, duty_type, day)
+            if not values.may_stand(duty_type, person):
+                raise AgentError("%s לא מוסמך/ת לתורנות %s. היא מיועדת ל: %s" % (
+                    employee, duty_type["name"], values.allowed_words(duty_type)))
         if blocks and team.get("access") == "organic":
             duty = self._repository.set_complex_duty(
                 complex_id, type_id, team["id"], employee, day.isoformat(),
@@ -249,7 +253,7 @@ class ComplexDutyService:
 
     # --- checks --------------------------------------------------------------
 
-    def _check_soldier(self, team: dict, employee: str, day: datetime.date) -> None:
+    def _check_soldier(self, team: dict, employee: str, day: datetime.date) -> dict:
         person = values.roster_person(
             self._repository.team_profile(team["id"]), employee,
         )
@@ -262,6 +266,7 @@ class ComplexDutyService:
             if person.get("inactive_from") else None
         if leaves is not None and leaves <= day:
             raise AgentError("%s סיים/ה את השירות במשמרת לפני התאריך הזה" % employee)
+        return person
 
     def _check_type(self, complex_id: str, duty_type: dict, day: datetime.date) -> None:
         if not duty_type.get("active", True):

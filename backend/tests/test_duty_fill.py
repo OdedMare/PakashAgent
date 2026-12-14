@@ -175,3 +175,21 @@ def test_a_kind_asks_for_seats_only_from_the_day_it_was_created():
     kitchen = dict(KITCHEN, created_at=datetime.datetime(2026, 11, 19, 8, 30))
     result = balance(_Ledger([], [], {}), [kitchen], MON, FRI)
     assert result["types"][0]["required"] == 2  # Thursday and Friday
+
+
+def test_a_duty_is_offered_only_to_whom_it_is_open_and_the_narrow_one_first():
+    officer = _soldier("אבי")
+    officer["person"] = {"name": "אבי", "service_type": "standard", "rank_group": "officer"}
+    soldiers = [officer, _soldier("דנה")]
+    duty_officer = dict(KITCHEN, id="o", name="קצין תורן", allowed_statuses=["officer"])
+
+    # The kitchen comes first and אבי would win it by name: he is kept for
+    # the duty only he may stand.
+    result = _fill(soldiers, [MON], types=(KITCHEN, duty_officer))
+    assert {row["duty_type_id"]: row["employee"] for row in result["proposals"]} == {
+        "o": "אבי", "k": "דנה"}
+
+    # With no officer free the seat is reported, never given to another.
+    nobody = _fill([_soldier("דנה")], [MON], types=(duty_officer,))
+    assert nobody["proposals"] == []
+    assert [row["duty_type_id"] for row in nobody["unfilled"]] == ["o"]

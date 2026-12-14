@@ -17,6 +17,7 @@ import { DutyBalancePanel } from "./DutyBalancePanel";
 import { DutyForm } from "./DutyForm";
 import { DutySuggestionBar } from "./DutySuggestionBar";
 import { DutyTypes } from "./DutyTypes";
+import { allowedWords } from "./dutyText";
 import { runsOn, useDuties } from "./useDuties";
 
 type Panel =
@@ -200,6 +201,9 @@ export function DutiesView({
                       {type.seats} ביום{type.weight !== 1 ? ` · שווה ${type.weight}` : ""}
                       {!type.active ? " · הושבתה" : ""}
                     </span>
+                    {type.allowed_statuses.length ? (
+                      <span className="board-rowhead-hours">{allowedWords(type)}</span>
+                    ) : null}
                   </div>
                   {days.map((date) => (
                     <DutyCell key={date} type={type} date={date} today={today}

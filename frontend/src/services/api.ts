@@ -16,6 +16,8 @@ import type {
   DutyRequestRow,
   DutyRosterTeam,
   SoldiersBoard,
+  OrganicTeamView,
+  ComplexTeamsView,
   DutySuggestion,
   DutyType,
   AdminTeam,
@@ -1503,7 +1505,7 @@ export function confirmImport(body: {
 export const dutyBoard = (start: string, end: string) =>
   request<DutyBoard>(`/api/complex/duties?${new URLSearchParams({ start, end })}`);
 export const dutyRoster = () => request<DutyRosterTeam[]>("/api/complex/duty-roster");
-export const createDutyType = (input: { name: string; seats: number; weight: number; days: string[] }) =>
+export const createDutyType = (input: Omit<DutyType, "id" | "active">) =>
   request<DutyType>("/api/complex/duty-types", { method: "POST", body: JSON.stringify(input) });
 export const updateDutyType = (id: string, patch: Partial<Omit<DutyType, "id">>) =>
   request<DutyType>(`/api/complex/duty-types/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
@@ -1525,6 +1527,15 @@ export const rejectDutyRequest = (id: string, reason: string) =>
     { method: "POST", body: JSON.stringify({ reason }) });
 export const complexSoldiers = (start: string, end: string) =>
   request<SoldiersBoard>(`/api/complex/soldiers?${new URLSearchParams({ start, end })}`);
+/** One organic team from inside, for its מכלול commander (D60). Reads only. */
+export const complexOrganicTeam = (teamId: string, start: string, end: string) =>
+  request<OrganicTeamView>(`/api/complex/organic/${encodeURIComponent(teamId)}?${new URLSearchParams({ start, end })}`);
+/** The מכלול's other organic teams, for an organic team's commander (D60). */
+export const complexOtherTeams = (start: string, end: string) =>
+  request<ComplexTeamsView>(`/api/complex/other-teams?${new URLSearchParams({ start, end })}`);
+/** Every organic team of the signed-in soldier's מכלול (D60). Reads only. */
+export const employeeTeams = (start: string, end: string) =>
+  request<ComplexTeamsView>(`/api/employee/teams?${new URLSearchParams({ start, end })}`);
 // "מלא בהוגנות": a proposal for every open seat. Writes nothing.
 export const suggestDuties = (start: string, end: string) =>
   request<DutySuggestion>(`/api/complex/duties/suggest?${new URLSearchParams({ start, end })}`, { method: "POST" });

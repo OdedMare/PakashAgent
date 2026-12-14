@@ -28,7 +28,7 @@ def profile(a_day, shifts=SHIFTS):
 
 
 def placed(a_day):
-    result = generate_span(profile(a_day), [], DAY, DAY)
+    result = generate_span(profile(a_day), DAY, DAY)
     return sorted(row["shift"] for row in result["assignments"])
 
 
@@ -60,6 +60,11 @@ def test_a_second_shift_by_hand(a_day, name, blocking):
     schedule = {"id": "s", "starts_on": DAY, "ends_on": DAY, "slots": [],
                 "assignments": [{"id": "a", "employee": "דנה", "shift": "בוקר", "date": DAY}]}
     assert check(schedule, profile(a_day), "דנה", name, DAY, availability=[])["blocking"] is blocking
+
+
+def test_a_standing_rule_of_one_a_day_wins_over_the_number():
+    unit = dict(profile(2), rules=[{"text": "אין לשבץ אדם פעמיים באותו יום", "priority": "hard"}])
+    assert len(generate_span(unit, DAY, DAY)["assignments"]) == 1
 
 
 @pytest.mark.parametrize("value", [0, 5, 1.5, True, "2"])

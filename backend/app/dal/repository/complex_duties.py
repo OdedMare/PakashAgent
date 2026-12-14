@@ -16,11 +16,11 @@ from app.common.errors import ConflictError, NotFoundError
 from app.dal.database import connect
 from app.dal.repository.base import RepositoryBase, new_id
 
-_TYPE_COLUMNS = "id, complex_id, name, seats, days, weight, active, created_at"
+_TYPE_COLUMNS = "id, complex_id, name, seats, days, weight, allowed_statuses, active, created_at"
 
 # Columns a commander may set on a duty type. Built from these names, never
 # the caller's keys, so a patch cannot name a column into the SQL.
-_TYPE_EDITABLE = ("name", "seats", "days", "weight", "active")
+_TYPE_EDITABLE = ("name", "seats", "days", "weight", "allowed_statuses", "active")
 
 _DUTY_COLUMNS = """
     d.id, d.complex_id, d.duty_type_id, dt.name AS duty_type, dt.weight,
@@ -48,16 +48,17 @@ class ComplexDutyRepository(RepositoryBase):
     def create_complex_duty_type(
         self, complex_id: str, name: str, seats: int = 1,
         days: Optional[List[str]] = None, weight: int = 1,
+        allowed_statuses: Optional[List[str]] = None,
     ) -> dict:
         type_id = new_id()
         with connect(self._store) as connection:
             created = connection.execute("""
                 INSERT INTO complex_duty_types
-                    (id, complex_id, name, seats, days, weight)
-                VALUES (%s,%s,%s,%s,%s,%s)
+                    (id, complex_id, name, seats, days, weight, allowed_statuses)
+                VALUES (%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (complex_id, name) DO NOTHING RETURNING id
-            """, (type_id, complex_id, name, seats, list(days or []), weight)
-            ).fetchone()
+            """, (type_id, complex_id, name, seats, list(days or []), weight,
+                  list(allowed_statuses or []))).fetchone()
             connection.commit()
         if created is None:
             raise ConflictError("כבר קיימת תורנות בשם הזה")

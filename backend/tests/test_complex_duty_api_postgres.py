@@ -58,6 +58,15 @@ def test_a_commander_sets_a_duty_and_the_team_sees_it(repo):  # noqa: F811
 
     kitchen = client.post("/api/complex/duty-types", json={"name": "מטבח", "seats": 2}).json()
     assert client.post("/api/complex/duty-types", json={"name": "מטבח"}).status_code == 409
+    officers = client.post("/api/complex/duty-types", json={
+        "name": "קצין תורן", "allowed_statuses": ["officer"]}).json()
+    assert officers["allowed_statuses"] == ["officer"]
+    barred = client.post("/api/complex/duties", json={
+        "duty_type_id": officers["id"], "team_id": team["id"], "employee": "דנה", "duty_date": DAY})
+    assert barred.status_code >= 400 and "לא מוסמך/ת" in barred.json()["detail"]
+    opened = client.patch("/api/complex/duty-types/" + officers["id"], json={"allowed_statuses": []})
+    assert opened.json()["allowed_statuses"] == []
+    client.delete("/api/complex/duty-types/" + officers["id"])
     assert client.post("/api/complex/duties", json={
         "duty_type_id": kitchen["id"], "team_id": outsider["id"],
         "employee": "דנה", "duty_date": DAY}).status_code == 404

@@ -18,7 +18,7 @@ from app.bl.profile_service import ProfileService
 from app.bl.schedule_service import ScheduleService
 from app.bl.shared import role_qualified
 from app.bl.workspace_service import WorkspaceService
-from app.common.errors import AgentError, ConflictError, ForbiddenError
+from app.common.errors import AgentError, ConflictError, ForbiddenError, NotFoundError
 
 from tests.test_admin_postgres import pytestmark, repo  # noqa: F401  (fixture)
 
@@ -203,6 +203,63 @@ def test_the_soldier_and_their_commander_read_the_shift(unit):
     unit.schedules.set_constraint(unit.armor, "יוסי", DAY, reason="חופש")
     kept = unit.repo.get_schedule(schedule["id"], unit.pool)
     assert [row["employee"] for row in kept["assignments"]] == ["יוסי"]
+
+
+def test_the_complex_commander_reads_a_team_from_inside(unit):
+    unit.schedules.set_constraint(unit.armor, "יוסי", DAY, reason="חתונה")
+    unit.employees.submit(unit.armor, "דנה", DAY, reason="תור לרופא")
+    inside = unit.complexes.organic_team(unit.complex_id, unit.armor, DAY, END)
+    people = {row["name"]: row for row in inside["soldiers"]}
+    assert inside["name"] == "שריון" and set(people) == {"דנה", "יוסי"}
+    assert people["יוסי"]["exit_pattern"] == "personal"
+    assert people["יוסי"]["constraints"][0]["reason"] == "חתונה"
+    assert [row["reason"] for row in inside["requests"]] == ["תור לרופא"]
+    # Only an organic team of this מכלול: not its schedule, not another's.
+    other = unit.complexes.create("דרום", "pw-commander", [])["id"]
+    for complex_id, team_id in ((unit.complex_id, unit.pool), (other, unit.armor)):
+        with pytest.raises(NotFoundError):
+            unit.complexes.organic_team(complex_id, team_id, DAY, END)
+
+
+def test_a_soldier_sees_every_team_but_no_reason_and_no_draft(unit):
+    unit.shifts()
+    schedule = unit.schedules.create_blank(unit.pool, DAY, END)
+    unit.schedules.assign(unit.pool, "חפק", DAY, "רון", reason="", schedule_id=schedule["id"])
+    unit.schedules.set_constraint(unit.armor, "יוסי", DAY, reason="חתונה")
+    unit.schedules.set_constraint(unit.armor, "דנה", DAY, reason="מעדיפה שלא", is_hard=False)
+
+    def seen():
+        view = unit.employees.teams(unit.armor, "דנה", DAY, END)
+        return view, {(team["name"], row["name"]): row
+                      for team in view["teams"] for row in team["soldiers"]}
+
+    view, people = seen()
+    assert view["complex"] == "צפון" and len(people) == 4
+    assert [key for key, row in people.items() if row["me"]] == [("שריון", "דנה")]
+    assert people["חובשים", "רון"]["shifts"] == []
+    assert [row["reason"] for row in people["שריון", "יוסי"]["constraints"]] == [""]
+    assert people["שריון", "דנה"]["constraints"] == []
+    assert "חתונה" not in str(view) and "requests" not in str(view)
+
+    unit.schedules.publish(schedule["id"], unit.pool)
+    assert [row["shift"] for row in seen()[1]["חובשים", "רון"]["shifts"]] == ["חפק"]
+
+
+def test_an_organic_commander_reads_the_other_teams_without_reasons(unit):
+    unit.schedules.set_constraint(unit.medics, "רון", DAY, reason="חתונה")
+    view = unit.complexes.other_teams(unit.armor, DAY, END)
+    assert [team["name"] for team in view["teams"]] == ["חובשים"]
+    people = {row["name"]: row for row in view["teams"][0]["soldiers"]}
+    assert len(people["רון"]["constraints"]) == 1 and "חתונה" not in str(view)
+    assert not any(row["me"] for row in people.values())
+
+
+def test_a_team_outside_a_complex_has_no_teams_to_show(unit):
+    alone = unit._team("לבד", "נועה")
+    with pytest.raises(NotFoundError):
+        unit.complexes.other_teams(alone, DAY, END)
+    with pytest.raises(NotFoundError):
+        unit.employees.teams(alone, "נועה", DAY, END)
 
 
 def test_leave_takes_the_soldier_off_a_draft(unit):

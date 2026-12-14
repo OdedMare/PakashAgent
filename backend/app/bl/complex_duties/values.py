@@ -14,6 +14,15 @@ MAX_WEIGHT = 5
 # weeks, like the team's own board (`MAX_SPAN_DAYS`).
 MAX_SPAN_DAYS = 62
 
+# A soldier's one מעמד, as their card shows it (`SoldierFields.tsx`): the
+# service type, or the rank of a standard-service officer or NCO.
+STATUS_LABELS = {
+    "officer": "קצינים", "nco": "נגדים", "standard": "סדיר",
+    "reserve": "מילואים", "overlap": "נחפפים", "civilian": "אע״צ",
+    "hatzach": "הצ״ח",
+}
+_RANKS = ("officer", "nco")
+
 _WEEKDAYS = {weekday_key(day) for day in HEBREW_WEEKDAYS}
 
 
@@ -36,6 +45,8 @@ def type_fields(payload: Dict[str, Any], partial: bool = False) -> Dict[str, Any
                                     "משקל התורנות צריך להיות בין 0 ל־%d" % MAX_WEIGHT)
     if not partial or "days" in payload:
         fields["days"] = _days(payload.get("days") or [])
+    if not partial or "allowed_statuses" in payload:
+        fields["allowed_statuses"] = _statuses(payload.get("allowed_statuses") or [])
     if "active" in payload:
         if not isinstance(payload["active"], bool):
             raise AgentError("מצב התורנות אינו תקין")
@@ -60,6 +71,36 @@ def _days(days: Any) -> List[str]:
         if key not in keys:
             keys.append(key)
     return keys
+
+
+def _statuses(statuses: Any) -> List[str]:
+    """In the labels' order, once each. Every status is the same as none:
+    stored empty, so a status added later is not shut out by it."""
+    if not isinstance(statuses, list):
+        raise AgentError("הדרגים המוסמכים לתורנות צריכים להיות רשימה")
+    for status in statuses:
+        if status not in STATUS_LABELS:
+            raise AgentError("דרג לא מוכר: %s" % (text(status) or "?"))
+    chosen = [status for status in STATUS_LABELS if status in statuses]
+    return [] if len(chosen) == len(STATUS_LABELS) else chosen
+
+
+def status_of(person: Optional[dict]) -> str:
+    person = person or {}
+    service = text(person.get("service_type")) or "standard"
+    rank = text(person.get("rank_group"))
+    return rank if service == "standard" and rank in _RANKS else service
+
+
+def may_stand(duty_type: dict, person: Optional[dict]) -> bool:
+    """Whether this soldier's מעמד is one the duty is open to (D61)."""
+    allowed = duty_type.get("allowed_statuses") or []
+    return not allowed or status_of(person) in allowed
+
+
+def allowed_words(duty_type: dict) -> str:
+    return ", ".join(STATUS_LABELS.get(status, status)
+                     for status in duty_type.get("allowed_statuses") or [])
 
 
 def parse_day(value: Any) -> datetime.date:

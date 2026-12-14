@@ -37,6 +37,7 @@ import type { CommanderView } from "@/types";
 import { CommanderChat, type ChatTarget } from "./CommanderChat";
 import { ComplexGrid } from "./ComplexGrid";
 import { DutiesView } from "./DutiesView";
+import { OrganicTeam } from "./OrganicTeam";
 import { figuresOf, NO_FOCUS, type Focus, type Unit } from "./figures";
 import { CommanderFilters, Tile } from "./parts";
 import { UnitTools, type Tool } from "./UnitTools";
@@ -44,12 +45,16 @@ import { UnitsView } from "./UnitsView";
 import { useCommanderBoard } from "./useCommander";
 import { ErrorToast } from "@/components/Management/ErrorToast";
 
-type View = "board" | "duties" | "units" | Tool;
+type View = "board" | "duties" | "units" | "organic" | Tool;
 
-const PAGE_COPY: Record<"units" | Tool, { title: string; lede: string }> = {
+const PAGE_COPY: Record<"units" | "organic" | Tool, { title: string; lede: string }> = {
   units: {
     title: "המשמרות",
     lede: "מצב כל משמרת בטווח שעל המסך, והכניסה לנהל אותה.",
+  },
+  organic: {
+    title: "צוות אורגני",
+    lede: "לצפייה בלבד: המשמרות, החופשים והמטלות של כל חייל/ת. ההחלטות אצל מפקד הצוות.",
   },
   stats: {
     title: "סטטיסטיקות",
@@ -144,7 +149,7 @@ export function CommanderArea({
   }, [units]);
 
   const enter = (id: string) => void onEnter(id);
-  const page = view === "units" || view === "stats" || view === "changes" ? view : null;
+  const page = view === "board" || view === "duties" ? null : view;
   const tool: Tool | null = view === "stats" || view === "changes" ? view : null;
   const go = (next: View) => {
     setView(next);
@@ -185,6 +190,9 @@ export function CommanderArea({
     () => commander.teams.filter((unit) => unit.access === "organic"),
     [commander.teams],
   );
+  const [openTeamId, setOpenTeamId] = useState<string | null>(null);
+  const openTeam = view === "organic" ? organic.find((unit) => unit.id === openTeamId) ?? null : null;
+  const showTeam = (id: string) => { setOpenTeamId(id); go("organic"); };
   const shiftUnits = useMemo(
     () => commander.teams.filter((unit) => unit.access !== "organic"),
     [commander.teams],
@@ -207,7 +215,7 @@ export function CommanderArea({
     return () => { cancelled = true; };
   }, [tool, toolUnit, wanted]);
 
-  const sidebarUnit = tool ? toolUnit : focus.unit;
+  const sidebarUnit = openTeam ? openTeam.id : tool ? toolUnit : focus.unit;
   const navItem = (id: View, icon: React.ReactNode, label: string, tour?: string) => (
     <button
       type="button"
@@ -237,7 +245,7 @@ export function CommanderArea({
       </div>
       <div className="cmd-head-title">
         <span className="manager-analytics-eyebrow">{commander.name}</span>
-        <strong>{view === "duties" ? "תורנויות המכלול" : "לוח המכלול"}</strong>
+        <strong>{openTeam ? openTeam.name : view === "duties" ? "תורנויות המכלול" : "לוח המכלול"}</strong>
       </div>
     </div>
   );
@@ -276,8 +284,8 @@ export function CommanderArea({
           <div className="sidebar-chat-list">
             <button
               type="button"
-              className={!tool && focus.unit === null ? "is-active" : ""}
-              aria-current={!tool && focus.unit === null ? "true" : undefined}
+              className={!tool && sidebarUnit === null ? "is-active" : ""}
+              aria-current={!tool && sidebarUnit === null ? "true" : undefined}
               onClick={() => { setFocus(NO_FOCUS); if (!tool) go(view === "duties" ? "duties" : "board"); }}
             >
               <Network size={15} /><span>כל המשמרות</span>
@@ -295,6 +303,19 @@ export function CommanderArea({
                   else if (!tool) go("board");
                 }}
                 disabled={Boolean(tool) && !canEdit(unit.id)}
+              >
+                <Users size={15} /><span>{unit.name}</span>
+              </button>
+            ))}
+            {organic.length ? <span className="sidebar-section-label">צוותים אורגניים</span> : null}
+            {organic.map((unit) => (
+              <button
+                type="button"
+                key={unit.id}
+                title={unit.name}
+                className={sidebarUnit === unit.id ? "is-active" : ""}
+                aria-current={sidebarUnit === unit.id ? "true" : undefined}
+                onClick={() => showTeam(unit.id)}
               >
                 <Users size={15} /><span>{unit.name}</span>
               </button>
@@ -330,10 +351,12 @@ export function CommanderArea({
             <header className="manager-analytics-head">
               <div>
                 <span className="manager-analytics-eyebrow">{commander.name}</span>
-                <h1 id="cmd-title">{PAGE_COPY[page].title}</h1>
+                <h1 id="cmd-title">{openTeam ? openTeam.name : PAGE_COPY[page].title}</h1>
                 <p>{PAGE_COPY[page].lede}</p>
               </div>
-              <span className="manager-analytics-status">{shiftUnits.length} משמרות</span>
+              <span className="manager-analytics-status">
+                {openTeam ? `${openTeam.employees} חיילים` : `${shiftUnits.length} משמרות`}
+              </span>
             </header>
             {tool ? (
               <div className="cmd-tools">
@@ -371,6 +394,12 @@ export function CommanderArea({
                   <CrewStage label="פותח את המשמרת…" />
                 )}
               </div>
+            ) : openTeam ? (
+              <>
+                {head}
+                <OrganicTeam key={openTeam.id} team={openTeam} start={state.start} end={state.end}
+                  days={days} today={localToday()} refresh={state.board} />
+              </>
             ) : state.board === null ? (
               <CrewStage label="טוען את המשמרות…" />
             ) : (
@@ -383,6 +412,7 @@ export function CommanderArea({
                   busy={busy}
                   onEnter={enter}
                   onOpen={(id) => { setFocus({ ...NO_FOCUS, unit: id }); go("board"); }}
+                  onOpenTeam={showTeam}
                 />
               </>
             )}

@@ -42,6 +42,9 @@ def test_a_duty_type_is_named_once_per_complex(complex_setup):
     updated = repo.update_complex_duty_type(mine, guard["id"], {"seats": 3})
     assert (updated["seats"], updated["weight"], updated["days"]) == (3, 2, ["שישי", "שבת"])
     assert [row["name"] for row in repo.complex_duty_types(mine)] == ["מטבח", "שמירה"]
+    assert guard["allowed_statuses"] == []  # unsaid is everyone (D61)
+    narrowed = repo.update_complex_duty_type(mine, guard["id"], {"allowed_statuses": ["officer"]})
+    assert (narrowed["allowed_statuses"], narrowed["seats"]) == (["officer"], 3)
 
 
 def test_a_commander_reaches_only_their_own_types_and_teams(complex_setup):

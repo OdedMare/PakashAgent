@@ -18,6 +18,14 @@ def effective_rows(
     return effective_availability(profile, list(availability or []), starts_on, ends_on)
 
 
+def _overlaps_that_day(warning: dict) -> bool:
+    """A second shift a day may be allowed (D59), never one that overlaps."""
+    facts = warning.get("details") or {}
+    return (warning.get("code") == "short_rest" and facts["rest_hours"] < 0
+            and facts["earlier_date"] == facts["later_date"]
+            and facts["earlier_shift"] != facts["later_shift"])
+
+
 class PlacementContext:
     """The schedule, roster and constraints a set of placement checks share.
 
@@ -70,8 +78,7 @@ class PlacementContext:
         blocking = booked_today or any(
             row.get("code") == "unavailable"
             and (row.get("details") or {}).get("is_hard", True) is not False
-            # A second shift a day may be allowed (D59), never one that overlaps.
-            or row.get("code") == "short_rest" and row["details"]["rest_hours"] < 0
+            or _overlaps_that_day(row)
             for row in caused
         )
         eligible = values.is_eligible(self.profile, employee, shift_name, slot_date)

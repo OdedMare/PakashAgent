@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 from app.bl.audit.values import (
     MINUTES_PER_HOUR, number, parse_time, text,
 )
+from app.bl.roster_limits import single_shift_rule
 from app.bl.shared import parse_date
 
 # Defaults used only when the workplace profile does not say otherwise. They
@@ -173,5 +174,7 @@ def policy(profile: Optional[dict]) -> dict:
         ),
         # How many shifts one person may stand on one date (D59). Shifts that
         # overlap stay apart whatever this says.
-        "max_shifts_per_day": max(1, int(number(stated.get("max_shifts_per_day"), 1))),
+        # A standing rule of one a day wins over the number.
+        "max_shifts_per_day": 1 if any(map(single_shift_rule, (profile or {}).get("rules") or []))
+        else max(1, int(number(stated.get("max_shifts_per_day"), 1))),
     }

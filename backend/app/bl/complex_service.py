@@ -18,7 +18,7 @@ from typing import Dict, List, Optional
 from app.bl import complex_roster
 from app.bl.complex_board import combined_board
 from app.bl.complex_routing import route as route_sentence
-from app.bl.complex_soldiers import soldiers_board
+from app.bl.complex_soldiers import other_teams, soldiers_board, team_inside
 from app.common.errors import AgentError, ConflictError, ForbiddenError, NotFoundError
 from app.common.time_context import israel_today
 
@@ -261,6 +261,19 @@ class ComplexService:
     def soldiers(self, team_id: str, start: str, end: str) -> dict:
         """An organic commander's own soldiers on the מכלול's schedule."""
         return soldiers_board(self._repository, team_id, start, end)
+
+    def other_teams(self, team_id: str, start: str, end: str) -> dict:
+        """The other organic teams, for an organic commander (D60)."""
+        return other_teams(self._repository, team_id, start, end)
+
+    def organic_team(self, complex_id: str, team_id: str, start: str, end: str) -> dict:
+        """One organic team from inside, for the מכלול commander to read
+        (D60). Entering it stays refused (`require_team`)."""
+        for team in self._repository.complex_teams(complex_id):
+            if team["id"] == team_id and team.get("access") == "organic":
+                return dict(team_inside(self._repository, team_id, start, end),
+                            id=team_id, name=team["name"])
+        raise NotFoundError("הצוות לא נמצא")
 
     def mark_seen(self, team_id: str) -> None:
         self._repository.mark_commander_notices_seen(team_id)

@@ -13,6 +13,7 @@ from app.bl.complex_duties import (
     ACTION_COMPLEX_DUTY, ACTION_COMPLEX_DUTY_CANCELLED, ACTION_COMPLEX_DUTY_RECORDED,
     ComplexDutyService,
 )
+from app.bl.complex_duties import values
 from app.common.actor import current_actor
 from app.common.errors import AgentError, ConflictError, NotFoundError
 
@@ -46,9 +47,11 @@ class _Repo:
     def complex_duty_types(self, complex_id):
         return [t for t in self.types.values() if t["complex_id"] == complex_id]
 
-    def create_complex_duty_type(self, complex_id, name, seats=1, days=None, weight=1):
+    def create_complex_duty_type(self, complex_id, name, seats=1, days=None, weight=1,
+                                 allowed_statuses=None):
         row = dict(id="dt-%d" % (len(self.types) + 1), complex_id=complex_id,
                    name=name, seats=seats, days=list(days or []), weight=weight,
+                   allowed_statuses=list(allowed_statuses or []),
                    active=True)
         self.types[row["id"]] = row
         return row
@@ -182,6 +185,44 @@ def test_a_duty_type_is_checked_in_hebrew(setup, payload, message):
     service = setup[0]
     with pytest.raises(AgentError, match=message):
         service.create_type(COMPLEX, payload)
+
+
+def test_a_duty_is_stood_only_by_the_statuses_it_is_open_to(setup):
+    service, repo, told, kitchen = setup
+    repo.profile = {"employees": [
+        {"name": "דנה", "service_type": "standard", "rank_group": "officer"},
+        {"name": "יוסי"},
+        # A rank left on a reservist's card is not read: their מעמד is מילואים.
+        {"name": "רון", "service_type": "reserve", "rank_group": "officer"},
+    ]}
+    duty = service.create_type(COMPLEX, {"name": "קצין תורן", "allowed_statuses": ["officer"]})
+    assert duty["allowed_statuses"] == ["officer"]
+
+    for name in ("יוסי", "רון"):
+        with pytest.raises(AgentError, match="לא מוסמך/ת לתורנות קצין תורן. היא מיועדת ל: קצינים"):
+            service.assign(COMPLEX, duty["id"], TEAM, name, TUESDAY)
+    assert told == []
+    service.assign(COMPLEX, duty["id"], TEAM, "דנה", TUESDAY)
+    # What already happened is recorded whoever stood it, and a duty with no
+    # list is open to everyone.
+    service.assign(COMPLEX, duty["id"], TEAM, "יוסי", MONDAY, blocks=False)
+    service.assign(COMPLEX, kitchen["id"], TEAM, "רון", TUESDAY)
+    assert [row["status"] for row in service.roster(COMPLEX)[0]["soldiers"]] == [
+        "officer", "standard", "reserve"]
+
+
+def test_the_statuses_are_checked_and_all_of_them_is_everyone(setup):
+    service, _, _, kitchen = setup
+    with pytest.raises(AgentError, match="דרג לא מוכר"):
+        service.update_type(COMPLEX, kitchen["id"], {"allowed_statuses": ["general"]})
+    narrowed = service.update_type(
+        COMPLEX, kitchen["id"], {"allowed_statuses": ["standard", "nco", "standard"]})
+    assert narrowed["allowed_statuses"] == ["nco", "standard"]
+    service.update_type(COMPLEX, kitchen["id"], {"seats": 2})
+    assert kitchen["allowed_statuses"] == ["nco", "standard"]  # a patch leaves it
+    opened = service.update_type(
+        COMPLEX, kitchen["id"], {"allowed_statuses": list(values.STATUS_LABELS)})
+    assert opened["allowed_statuses"] == []
 
 
 def test_a_span_is_bounded(setup):

@@ -1545,13 +1545,16 @@ export interface ImportPreview {
 
 /** A מכלול's kind of duty (מטבח, שמירה…), set by its commander. `days` are
  *  weekday keys ("ראשון" … "שבת"); empty runs every day. `weight` is how many
- *  shifts one duty day counts as in fairness and statistics. */
+ *  shifts one duty day counts as in fairness and statistics.
+ *  `allowed_statuses` is who may stand it, by מעמד (`STATUS_LABELS`); empty
+ *  is everyone (D61). */
 export interface DutyType {
   id: string;
   name: string;
   seats: number;
   days: string[];
   weight: number;
+  allowed_statuses: string[];
   active: boolean;
 }
 
@@ -1606,7 +1609,30 @@ export interface SoldiersBoard {
     }[];
     /** The days their own rotation keeps them at home. */
     home: string[];
+    /** The soldier reading, on the soldiers' own view (D60). */
+    me?: boolean;
+    /** Only to the מכלול commander (D60). */
+    exit_pattern?: string;
+    rotation_group?: string;
+    notes?: string;
   }[];
+}
+
+/** An organic team from inside, as its מכלול commander reads it (D60). */
+export interface OrganicTeamView extends SoldiersBoard {
+  id: string;
+  name: string;
+  day_cycles: DayCycle[];
+  requests: ConstraintRequestRow[];
+}
+
+/** Every organic team of a מכלול, as its soldiers read it (D60): no drafts,
+ *  no reasons. */
+export interface ComplexTeamsView {
+  complex: string;
+  start: string;
+  end: string;
+  teams: { id: string; name: string; soldiers: SoldiersBoard["soldiers"] }[];
 }
 
 export interface DutyBoard {
@@ -1640,7 +1666,7 @@ export interface DutyRosterTeam {
   /** Their own commander has to accept a duty first (D57). */
   organic?: boolean;
   /** `on_duty` false: switched off in their משמרת (D49), not offered for a duty. */
-  soldiers: { name: string; role: string; inactive_from: string; on_duty?: boolean }[];
+  soldiers: { name: string; role: string; inactive_from: string; on_duty?: boolean; status: string }[];
 }
 
 /** One pick of "מלא בהוגנות": a proposal, saved only on approval. */

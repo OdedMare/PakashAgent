@@ -56,7 +56,7 @@ export function useDuties(start: string, end: string) {
   return {
     board, roster, error, busy, reload,
     clearError: () => setError(null),
-    createType: (input: { name: string; seats: number; weight: number; days: string[] }) =>
+    createType: (input: Omit<DutyType, "id" | "active">) =>
       run(() => createDutyType(input)),
     updateType: (id: string, patch: Partial<Omit<DutyType, "id">>) => run(() => updateDutyType(id, patch)),
     deleteType: (id: string) => run(() => deleteDutyType(id)),

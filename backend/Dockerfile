@@ -11,6 +11,8 @@ COPY app ./app
 COPY magen_merkava ./magen_merkava
 # Builds the Almogi team the same way -- `cd /app/almogi && python build_team.py`.
 COPY almogi ./almogi
+# Builds the Shikma מכלול and its organic teams -- `cd /app/shikma && python build_team.py`.
+COPY shikma ./shikma
 
 RUN pip install --no-cache-dir .
 

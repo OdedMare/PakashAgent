@@ -14,16 +14,19 @@ type Away = Soldier["constraints"][number];
  *  cell holding the shifts the מכלול placed and the leave and tasks their
  *  own commander approved. Read-only — a shift is the מכלול's to move. */
 export function SoldiersGrid({
-  board, days, today,
+  board, days, today, subtitle, label = "חיילי הצוות בסידור המכלול",
 }: {
-  board: SoldiersBoard;
+  board: Pick<SoldiersBoard, "soldiers">;
   days: string[];
   today: string;
+  /** What stands under a name; their role unless a reader needs more. */
+  subtitle?: (soldier: Soldier) => string;
+  label?: string;
 }) {
   return (
     <div className="board-grid-wrap">
       <div className="board-grid-scroll">
-        <div className="board-grid organic-board" role="table" aria-label="חיילי הצוות בסידור המכלול"
+        <div className="board-grid organic-board" role="table" aria-label={label}
           style={{ "--board-days": days.length } as CSSProperties}>
           <div className="cmd-row" role="row">
             <div className="board-corner" role="columnheader">חייל/ת</div>
@@ -38,11 +41,11 @@ export function SoldiersGrid({
             ))}
           </div>
           {board.soldiers.map((soldier) => (
-            <div key={soldier.name} className="cmd-row" role="row">
+            <div key={soldier.name} className={`cmd-row${soldier.me ? " is-me" : ""}`} role="row">
               <div className="board-rowhead" role="rowheader">
                 <span className="board-rowhead-name">{soldier.name}</span>
                 <span className="board-rowhead-hours">
-                  {soldier.on_duty ? soldier.role : "כבוי/ה בשיבוץ"}
+                  {soldier.on_duty ? subtitle?.(soldier) ?? soldier.role : "כבוי/ה בשיבוץ"}
                 </span>
               </div>
               {days.map((date) => (
@@ -80,6 +83,7 @@ function DayCell({ soldier, date, today }: { soldier: Soldier; date: string; tod
           {row.start_time || row.end_time
             ? <small dir="ltr">{row.start_time || "00:00"}–{row.end_time || "24:00"}</small>
             : row.shift ? <small>{row.shift}</small> : null}
+          {row.type !== "duty" && row.reason ? <small>{row.reason}</small> : null}
         </div>
       ))}
       {home && !shifts.length && !away.length ? (

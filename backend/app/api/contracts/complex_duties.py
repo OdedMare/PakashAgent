@@ -14,6 +14,8 @@ class DutyTypeRequest(BaseModel):
     seats: int = 1
     weight: int = 1
     days: List[str] = Field(default_factory=list, max_length=7)
+    # Who may stand it, by מעמד (`values.STATUS_LABELS`); empty is everyone.
+    allowed_statuses: List[str] = Field(default_factory=list, max_length=20)
 
 
 class DutyTypePatch(BaseModel):
@@ -21,6 +23,7 @@ class DutyTypePatch(BaseModel):
     seats: Optional[int] = None
     weight: Optional[int] = None
     days: Optional[List[str]] = Field(default=None, max_length=7)
+    allowed_statuses: Optional[List[str]] = Field(default=None, max_length=20)
     active: Optional[bool] = None
 
 

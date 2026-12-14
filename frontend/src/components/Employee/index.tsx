@@ -12,6 +12,7 @@ import {
   Moon,
   Sun,
   UserCircle,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -21,6 +22,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Calendar, hebrewWeekday } from "@/components/Management/Calendar";
 import type { EmployeeView } from "@/types";
 
+import { ComplexTeams } from "./ComplexTeams";
 import { ConstraintForm } from "./ConstraintForm";
 import { IdentityGate } from "./IdentityGate";
 import { MyShifts } from "./MyShifts";
@@ -132,7 +134,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
           the reading column hides most of it behind a sideways scroll. */}
       <main
         id="main-content"
-        className={section === "schedule" ? "employee-main is-wide" : "employee-main"}
+        className={section === "schedule" || section === "teams" ? "employee-main is-wide" : "employee-main"}
       >
         {/* What moved since this person last looked (D16). Above everything
             because it is the reason to open the app at all — an employee
@@ -173,6 +175,14 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
             label="הלוח המלא"
             onClick={() => setSection("schedule")}
           />
+          {view.organic_of ? (
+            <EmployeeTab
+              active={section === "teams"}
+              icon={<Users size={16} />}
+              label="הצוותים"
+              onClick={() => setSection("teams")}
+            />
+          ) : null}
         </nav>
 
         <div className="employee-tab-panel" role="tabpanel">
@@ -225,6 +235,8 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
             </>
           ) : null}
 
+          {section === "teams" ? <ComplexTeams /> : null}
+
           {section === "schedule" ? (
             view.schedule ? (
               <section className="employee-panel employee-board">
@@ -257,7 +269,7 @@ export function Employee({ onLeave, openRequests = false }: { onLeave?: () => vo
   );
 }
 
-type EmployeeSection = "mine" | "requests" | "schedule";
+type EmployeeSection = "mine" | "requests" | "schedule" | "teams";
 
 const SWAP_PANEL_ID = "employee-swaps";
 const CONSTRAINT_FORM_ID = "employee-constraint-form";

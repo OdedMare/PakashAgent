@@ -185,4 +185,11 @@ ALTER TABLE complex_duties
     ADD COLUMN IF NOT EXISTS decided_reason TEXT NOT NULL DEFAULT '';
 
 COMMIT;
+
+-- Who may stand a duty (D61): the מעמד values it is open to. Empty is
+-- everyone, which is what every duty from before reads as.
+ALTER TABLE complex_duty_types
+    ADD COLUMN IF NOT EXISTS allowed_statuses TEXT[] NOT NULL DEFAULT '{}';
+
+COMMIT;
 """

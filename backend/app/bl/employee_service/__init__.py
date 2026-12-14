@@ -52,6 +52,9 @@ class EmployeeService:
     def me(self, *args, **kwargs):
         return self._personal.me(*args, **kwargs)
 
+    def teams(self, *args, **kwargs):
+        return self._personal.teams(*args, **kwargs)
+
     def acknowledge(self, *args, **kwargs):
         return self._personal.acknowledge(*args, **kwargs)
 

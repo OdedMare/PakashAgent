@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Inbox, LayoutGrid, Moon, Share2, SlidersHorizontal, Sun, Users } from "lucide-react";
+import { CalendarDays, Inbox, LayoutGrid, Moon, Network, Share2, SlidersHorizontal, Sun, Users } from "lucide-react";
 import { useState } from "react";
 
 import { datesBetween, localToday } from "@/components/Board/dates";
@@ -19,13 +19,15 @@ import { useLiveInbox } from "@/components/Management/useLiveInbox";
 import { useManagement } from "@/components/Management/useManagement";
 import { ShareLink } from "@/components/Workspace/ShareLink";
 import { useTheme } from "@/hooks/useTheme";
+import { complexOtherTeams } from "@/services/api";
 import type { TeamView } from "@/types";
 
 import { DutyRequests } from "./DutyRequests";
 import { SoldiersGrid } from "./SoldiersGrid";
+import { TeamsBoard } from "./TeamsBoard";
 import { useDutyRequests, useSoldiers } from "./useOrganic";
 
-type View = "board" | "requests" | "team";
+type View = "board" | "requests" | "team" | "others";
 
 /** The organic team's commander (D57): their own soldiers, and only what is
  *  theirs to decide. Leave, tasks and the duties the מכלול asks for are
@@ -91,6 +93,7 @@ export function Organic({
           {navItem("board", <LayoutGrid size={15} />, "החיילים שלי")}
           {navItem("requests", <Inbox size={15} />, "בקשות ותורנויות", waiting)}
           {navItem("team", <Users size={15} />, "כוח אדם וחופשים")}
+          {navItem("others", <Network size={15} />, "שאר הצוותים")}
         </nav>
       </header>
 
@@ -129,7 +132,7 @@ export function Organic({
               <h1 id="organic-title">{COPY[view].title}</h1>
               <p>{COPY[view].lede}</p>
             </div>
-            {state.overview ? (
+            {state.overview && view !== "others" ? (
               <span className="manager-analytics-status">{state.overview.employees.length} אנשי צוות</span>
             ) : null}
           </header>
@@ -158,6 +161,8 @@ export function Organic({
                 <SoldiersGrid board={soldiers.board} days={days} today={localToday()} />
               )}
             </div>
+          ) : view === "others" ? (
+            <TeamsBoard read={complexOtherTeams} />
           ) : view === "requests" ? (
             <div className="organic-requests">
               <DutyRequests rows={duties.rows} onDecided={decided} onError={setError} />
@@ -202,5 +207,9 @@ const COPY: Record<View, { title: string; lede: string }> = {
   team: {
     title: "כוח אדם וחופשים",
     lede: "אנשי הצוות, היציאות שלהם, ורישום חופש או מטלה ישירות.",
+  },
+  others: {
+    title: "שאר הצוותים",
+    lede: "לצפייה בלבד: משמרות שפורסמו, ומי בבית או לא זמין/ה בכל יום בצוותים האחרים במכלול.",
   },
 };

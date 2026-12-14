@@ -2083,3 +2083,46 @@ the special on-call shifts — without making the soldier's card longer.
   ineligible one (D3).
 - **Nothing changes for a roster saved before**: everyone works nights, no
   shift is special. A change applies to the next build.
+
+## D59 — A workplace says how many shifts a day one person may stand
+
+**Context.** The solver, the audit, a hand placement and publishing each
+refused a second shift on one date. Units whose on-call sits beside a regular
+shift (a morning and that day's כונן לילה) do it every day.
+
+**Decision.**
+
+- **`audit_policy.max_shifts_per_day`**, 1 to 4, beside the rest and hours
+  limits in setup. Unstated is 1, so nothing changes for a saved workplace.
+- **All four gates read the one number**: the solver's cap, the audit's
+  `double_booked`, the placement check and `publish`.
+- **Shifts that overlap stay apart whatever it says.** The solver forbids
+  them through the rest rule, and a hand placement over one still blocks.
+- **A rule about going home no longer needs everybody on a cycle.** "אין
+  לשבץ X לפני יציאה הביתה" and its return twin skip whoever has no exits or
+  stands no shift; anyone else without a computable cycle still leaves the
+  rule uncompiled rather than half enforced.
+
+## D60 — Everybody in a מכלול can look inside its organic teams *(amends D57)*
+
+**Context.** With organic teams the מכלול commander saw only a name and a
+count of soldiers, and a soldier saw the מכלול's board but not who is where.
+
+**Decision.**
+
+- **The מכלול commander opens any organic team to read**
+  (`GET /api/complex/organic/{team_id}`): each soldier day by day — shifts,
+  drafts included, leave and tasks with their reasons, home days, how they go
+  home — and the requests still waiting for the team's commander. Entering
+  the team, and deciding anything in it, stays refused as before.
+- **A signed-in soldier of an organic team reads every organic team of the
+  מכלול** (`GET /api/employee/teams`): published shifts, who is home and who
+  is away. The server leaves out colleagues' reasons, what they only prefer,
+  their requests, notes and rotation, and every draft (D14, D16). The team
+  comes off the cookie.
+- **An organic team's commander reads the other teams the same way**
+  (`GET /api/complex/other-teams`, "שאר הצוותים"): published only and without
+  reasons. Reasons and drafts stay with each team's own commander and the
+  מכלול commander.
+- **The share link alone does not show this.** It carries no identity (D10);
+  it keeps showing the published board.

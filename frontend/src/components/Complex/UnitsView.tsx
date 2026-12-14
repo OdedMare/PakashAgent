@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Eye, LayoutGrid, LogIn, UserMinus, Users } from "lucide-react";
+import { AlertTriangle, ChevronLeft, Eye, LayoutGrid, LogIn, UserMinus, Users } from "lucide-react";
 
 import type { ComplexTeam } from "@/types";
 
@@ -18,6 +18,7 @@ export function UnitsView({
   busy,
   onEnter,
   onOpen,
+  onOpenTeam,
 }: {
   units: Unit[];
   organic: ComplexTeam[];
@@ -25,6 +26,8 @@ export function UnitsView({
   busy: boolean;
   onEnter: (id: string) => void;
   onOpen: (id: string) => void;
+  /** An organic team from inside, to read (D60). */
+  onOpenTeam: (id: string) => void;
 }) {
   if (units.length === 0 && organic.length === 0) {
     return <p className="cmd-empty">עדיין לא שויכו משמרות למכלול. צוות משמרות זהב משייך אותן.</p>;
@@ -92,16 +95,19 @@ export function UnitsView({
     {organic.length ? (
       <section className="cmd-organic" aria-labelledby="cmd-organic-title">
         <h2 id="cmd-organic-title">צוותים אורגניים</h2>
-        <p>החיילים משובצים בסידור המכלול. כוח האדם, החופשים והמטלות אצל מפקד הצוות, וחופש שאושר שם חוסם כאן מיד.</p>
+        <p>החיילים משובצים בסידור המכלול. כוח האדם, החופשים והמטלות אצל מפקד הצוות, וחופש שאושר שם חוסם כאן מיד. לחיצה על צוות פותחת אותו לצפייה.</p>
         <ul>
           {organic.map((team) => (
             <li key={team.id}>
-              <Users size={15} aria-hidden="true" />
-              <strong>{team.name}</strong>
-              <span>
-                {team.employees ? `${team.employees} חיילים` : "מפקד הצוות עוד לא הזין חיילים"}
-                {team.active ? "" : " · הושבת"}
-              </span>
+              <button type="button" onClick={() => onOpenTeam(team.id)}>
+                <Users size={15} aria-hidden="true" />
+                <strong>{team.name}</strong>
+                <span>
+                  {team.employees ? `${team.employees} חיילים` : "מפקד הצוות עוד לא הזין חיילים"}
+                  {team.active ? "" : " · הושבת"}
+                </span>
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from app.bl import complex_roster
 from app.bl.audit import personal_summary
+from app.bl.complex_soldiers import complex_for_soldier
 from app.common.time_context import israel_today
 from app.bl.employee_service.values import (
     iso_date, shifts, text, window,
@@ -61,6 +62,10 @@ class PersonalView:
             "shifts": shifts(profile),
             "duties": self._duties(team_id, employee),
         }
+
+    def teams(self, team_id: str, employee: str, start: str, end: str) -> dict:
+        """Every team of their מכלול, to read (D60)."""
+        return complex_for_soldier(self._repository, team_id, employee, start, end)
 
     def _stands(self, team_id: str, employee: str) -> tuple:
         """Where this person's shifts are, and under what name: their own

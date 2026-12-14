@@ -594,6 +594,14 @@
   border-radius: var(--radius-sm);
 }
 
+.duty-type-edit {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .duty-type-list li.is-retired {
   opacity: 0.6;
 }
@@ -1040,6 +1048,50 @@
   background: var(--surface);
 }
 
+.cmd-organic li:has(> button) {
+  padding: 0;
+}
+
+.cmd-organic li > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: start;
+}
+
+.cmd-organic li > button:hover {
+  background: var(--surface-2);
+}
+
+.cmd-organic li > button > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.organic-board .cmd-row.is-me .board-rowhead,
+.organic-board .cmd-row.is-me .board-cell {
+  background: var(--primary-soft);
+}
+
+.organic-board .cmd-row.is-me .organic-chip {
+  background: var(--surface);
+}
+
+.complex-teams-pick {
+  width: auto;
+}
+
+.complex-teams-name {
+  margin: 0.5rem 0;
+  font-size: 1rem;
+}
+
 .cmd-organic li {
   display: flex;
   flex-wrap: wrap;
@@ -1059,6 +1111,7 @@
 
 .organic-flow {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -1174,4 +1227,14 @@
 .organic-board .board-rowhead-hours {
   direction: rtl;
   text-align: start;
+}
+
+/* Inside the soldier's panel the bar is narrower than the phone's screen. */
+.employee-board .board-weeknav {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.employee-board .organic-flow {
+  margin-top: 0.8rem;
 }

@@ -64,7 +64,9 @@ python -m benchmarks.solver_bench --save before.json   # solver quality and time
   hidden team (`teams.pool_of`) written from its **organic** teams after
   every save in one. An organic team keeps people, leave and tasks under its
   own commander, and the מכלול commander cannot enter it.
-  `complex_soldiers.py` is that commander's read of where each soldier is;
+  `complex_soldiers.py` reads where each soldier is, for that commander, for
+  the מכלול commander (one team, with reasons and waiting requests) and for
+  a signed-in soldier (every team, published only, never a reason) (D60);
   `complex_board.py` the combined board.
 - `bl/complex_duties/` — the מכלול's duties (תורנויות): types the commander
   defines, and one soldier on one duty for a whole day. A write is checked

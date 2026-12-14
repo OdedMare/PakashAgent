@@ -42,6 +42,12 @@ class PersonalRoutes:
             """
             return service.me(session["team_id"], session["employee"])
 
+        @router.get("/teams")
+        def teams(start: str, end: str, session: dict = Depends(employee)) -> dict:
+            """Every organic team of the caller's מכלול, read-only (D60):
+            published shifts and who is away, never why."""
+            return service.teams(session["team_id"], session["employee"], start, end)
+
         @router.post("/acknowledge")
         def acknowledge(session: dict = Depends(employee)) -> dict:
             """Mark the changes just shown as read (D16).

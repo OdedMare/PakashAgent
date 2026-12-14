@@ -7,8 +7,10 @@ reason and approves it, or not (D20).
 Greedy, a day at a time and a kind of duty at a time, updating the counts
 as it goes -- so the third seat of a week sees the first two. A soldier is
 **ruled out** when they are home on the cycle, hold a hard whole-day
-constraint, already stand a duty that day, or have left. Among the rest
-the order is, first deciding:
+constraint, already stand a duty that day, have left, or their מעמד is not
+one the duty is open to (D61). Within a day the duty open to the fewest
+soldiers is filled first, so a duty anyone may stand does not take the one
+officer another needs. Among the rest the order is, first deciding:
 
 1. **not within `MIN_GAP_DAYS` of another duty of theirs**, before or
    after (a stored future one counts too). Duties are spread wide, never
@@ -28,7 +30,7 @@ the order is, first deciding:
 import datetime
 from typing import Callable, Dict, List, Tuple
 
-from app.bl.complex_duties.values import runs_on
+from app.bl.complex_duties.values import may_stand, runs_on
 
 Key = Tuple[str, str]  # (team_id, soldier name)
 
@@ -59,13 +61,16 @@ def suggest(
     the days a duty would take a shift from (default: the shift dates)."""
     state = _State(soldiers, duties, shift_days, busy_days)
     proposals, unfilled = [], []
+    # Stable: duties open to everyone keep the order they came in.
+    ordered = sorted(types, key=lambda row: sum(
+        may_stand(row, soldier.get("person")) for soldier in soldiers))
     for day in dates:
-        for duty_type in types:
+        for duty_type in ordered:
             if not duty_type.get("active", True) or not runs_on(duty_type, day):
                 continue
             open_seats = duty_type["seats"] - state.seated(duty_type["id"], day)
             for _ in range(max(0, open_seats)):
-                pick = state.best(day, ruled_out)
+                pick = state.best(duty_type, day, ruled_out)
                 if pick is None:
                     unfilled.append({"duty_type_id": duty_type["id"],
                                      "duty_type": duty_type["name"],
@@ -114,9 +119,11 @@ class _State:
     def seated(self, type_id: str, day: datetime.date) -> int:
         return self.by_type.get((type_id, day), 0)
 
-    def best(self, day, ruled_out):
+    def best(self, duty_type, day, ruled_out):
         free = [soldier for soldier in self.soldiers
-                if (_of(soldier), day) not in self.on_duty and not ruled_out(soldier, day)]
+                if (_of(soldier), day) not in self.on_duty
+                and may_stand(duty_type, soldier.get("person"))
+                and not ruled_out(soldier, day)]
         if not free:
             return None
         weekend = day.weekday() in _WEEKEND

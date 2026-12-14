@@ -624,4 +624,4 @@ def test_the_default_thresholds_are_a_bases():
     from app.bl.audit.roster import policy
 
     assert policy({}) == {"max_weekly_hours": 168.0, "max_consecutive_days": 11,
-                          "min_rest_hours": 8.0}
+                          "min_rest_hours": 8.0, "max_shifts_per_day": 1}

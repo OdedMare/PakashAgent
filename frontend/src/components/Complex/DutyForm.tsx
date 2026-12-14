@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { DateInput } from "@/components/DateInput";
 import type { ComplexDuty, DutyConflict, DutyRosterTeam, DutyType } from "@/types";
 
-import { conflictLine } from "./dutyText";
+import { allowedWords, conflictLine, mayStand } from "./dutyText";
 
 /** Seat a soldier on a duty, or record one already stood.
  *
@@ -47,6 +47,16 @@ export function DutyForm({
   const taken = useMemo(() => new Set(
     duties.filter((duty) => duty.duty_date === date && duty.status !== "rejected").map((duty) => `${duty.team_id}|${duty.employee}`),
   ), [duties, date]);
+
+  // A record is what already happened, so whoever stood it may be written.
+  const type = record ? undefined : types.find((row) => row.id === typeId);
+  const pickType = (id: string) => {
+    setTypeId(id);
+    const next = types.find((row) => row.id === id);
+    const picked = roster.flatMap((team) => team.soldiers.map((person) => ({ key: `${team.id}|${person.name}`, person })))
+      .find((row) => row.key === soldier);
+    if (!record && picked && !mayStand(next, picked.person.status)) setSoldier("");
+  };
 
   const organic = !record
     && roster.some((team) => team.organic && soldier.startsWith(`${team.id}|`));
@@ -99,7 +109,7 @@ export function DutyForm({
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label>
           <span>תורנות</span>
-          <select value={typeId} onChange={(event) => setTypeId(event.target.value)} required>
+          <select value={typeId} onChange={(event) => pickType(event.target.value)} required>
             <option value="" disabled>בחירה…</option>
             {choosable.map((type) => (
               <option key={type.id} value={type.id}>{type.name}{type.active ? "" : " (לא פעילה)"}</option>
@@ -120,9 +130,11 @@ export function DutyForm({
                   .filter((person) => person.on_duty !== false && (!person.inactive_from || person.inactive_from > date))
                   .map((person) => {
                     const key = `${team.id}|${person.name}`;
+                    const barred = !mayStand(type, person.status);
                     return (
-                      <option key={key} value={key} disabled={taken.has(key)}>
-                        {person.name}{person.role ? ` · ${person.role}` : ""}{taken.has(key) ? " · כבר בתורנות ביום הזה" : ""}
+                      <option key={key} value={key} disabled={barred || taken.has(key)}>
+                        {person.name}{person.role ? ` · ${person.role}` : ""}
+                        {barred ? " · לא בדרג המוסמך" : taken.has(key) ? " · כבר בתורנות ביום הזה" : ""}
                       </option>
                     );
                   })}
@@ -135,6 +147,9 @@ export function DutyForm({
           <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200}
             placeholder={record ? "למשל: לפני שהמערכת הופעלה" : "לא חובה"} />
         </label>
+        {type?.allowed_statuses.length ? (
+          <p className="cmd-hint">מוסמכים לתורנות הזו: {allowedWords(type)}.</p>
+        ) : null}
         {organic ? (
           <p className="cmd-hint">
             חייל/ת מצוות אורגני: המקום נשמר, והתורנות נכנסת לתוקף רק אחרי שמפקד הצוות שלו/ה מאשר.

@@ -37,7 +37,9 @@ def apply_calendar_limits(model):
     for pin in problem.pins:
         name, date = pin["employee"], pin["date"]
         if daily_fixed[name, date] > a_day:
-            raise AgentError("שיבוץ החובה של %s יוצר %d משמרות ביום %s, מעל המותר" % (name, daily_fixed[name, date], date))
+            count = daily_fixed[name, date]
+            raise AgentError("שיבוץ החובה של %s יוצר %s משמרות ביום %s"
+                             % (name, "שתי" if count == 2 else count, date))
         if cap is not None and problem.people[name].get("rank_group") == "officer" and monthly_fixed[name, date[:7]] > cap:
             raise AgentError("שיבוץ החובה של %s חורג ממכסת הקצינים בחודש %s" % (name, date[:7]))
 

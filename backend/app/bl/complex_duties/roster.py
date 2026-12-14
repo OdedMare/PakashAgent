@@ -7,7 +7,7 @@ from app.bl.shared import switched_off, text
 
 
 def duty_roster(repository, teams: List[dict]) -> List[dict]:
-    """Name, role and the day they left, if they did. A משמרת the מכלול only
+    """Name, role, מעמד and the day they left, if they did. A משמרת the מכלול only
     views is not offered (D56); an organic team's soldiers are, marked,
     since their commander rules on each duty (D57)."""
     rows = []
@@ -18,7 +18,8 @@ def duty_roster(repository, teams: List[dict]) -> List[dict]:
         soldiers = [
             {"name": text(person.get("name")), "role": text(person.get("role")),
              "inactive_from": text(person.get("inactive_from")),
-             "on_duty": not switched_off(person)}
+             "on_duty": not switched_off(person),
+             "status": values.status_of(person)}
             for person in profile.get("employees") or []
             if isinstance(person, dict) and text(person.get("name"))
         ]

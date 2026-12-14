@@ -9,19 +9,24 @@ import type { DutyRequestRow, SoldiersBoard } from "@/types";
 
 const POLL_MS = 30_000;
 
-/** The organic team's board: its own soldiers over the span the view draws.
- *  The anchor and the widths are the board's own (`Board/views.ts`). */
+/** The organic team's board: its own soldiers over the span the view draws. */
 export function useSoldiers() {
+  return useSpan<SoldiersBoard>(complexSoldiers);
+}
+
+/** One read over the span the view draws. The anchor and the widths are the
+ *  board's own (`Board/views.ts`). `read` must be a stable function. */
+export function useSpan<T>(read: (start: string, end: string) => Promise<T>) {
   const [focus, setFocus] = useState(localToday);
   const [view, setView] = useState<BoardView>("week");
-  const [board, setBoard] = useState<SoldiersBoard | null>(null);
+  const [board, setBoard] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const { start, end } = rangeOf(view, focus);
 
   useEffect(() => {
     let cancelled = false;
-    complexSoldiers(start, end)
+    read(start, end)
       .then((next) => {
         if (cancelled) return;
         setBoard(next);
@@ -33,7 +38,7 @@ export function useSoldiers() {
     return () => {
       cancelled = true;
     };
-  }, [start, end, reloads]);
+  }, [read, start, end, reloads]);
 
   return {
     view, focus, start, end, board, error,

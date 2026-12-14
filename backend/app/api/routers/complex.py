@@ -90,6 +90,14 @@ class ComplexRoutes:
         ) -> dict:
             return service.board(session["complex_id"], start, end)
 
+        @router.get("/organic/{team_id}")
+        def organic_team(
+            team_id: str, start: str, end: str,
+            session: dict = Depends(commander),
+        ) -> dict:
+            """An organic team from inside, read-only (D60)."""
+            return service.organic_team(session["complex_id"], team_id, start, end)
+
         @router.post("/teams/{team_id}/enter")
         def enter(
             team_id: str, response: Response,
@@ -139,6 +147,12 @@ class ComplexRoutes:
         def soldiers(start: str, end: str, session: dict = Depends(own_manager)) -> dict:
             """An organic team's soldiers on the מכלול's schedule (D57)."""
             return service.soldiers(session["team_id"], start, end)
+
+        @router.get("/other-teams")
+        def others(start: str, end: str, session: dict = Depends(own_manager)) -> dict:
+            """The מכלול's other organic teams, read-only (D60): published
+            shifts and who is away, never why."""
+            return service.other_teams(session["team_id"], start, end)
 
         @router.post("/notices/seen")
         def seen(session: dict = Depends(own_manager)) -> dict:
